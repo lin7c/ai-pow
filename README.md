@@ -8,11 +8,13 @@ A versioned process score and a verifiable work journal for every Git commit.
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[Repository summary](https://lin7c.github.io/ai-pow/demo/)** · **[Commit proof](https://lin7c.github.io/ai-pow/demo/reports/56d5a358991bbf307d5de0cc865ffcd8cfe23a05.html)** · [Scoring specification](docs/METRICS.md) · [Protocol](docs/PROTOCOL-v0.1.md)
+**[Repository summary](https://lin7c.github.io/ai-pow/demo/)** · **[Commit proof](https://lin7c.github.io/ai-pow/demo/reports/56d5a358991bbf307d5de0cc865ffcd8cfe23a05.html)** · **[Multi-project dashboard](https://lin7c.github.io/ai-pow/demo/dashboard.html)** · [Scoring specification](docs/METRICS.md) · [Protocol](docs/PROTOCOL-v0.1.md)
 
 [![Current version: total score and iteration history](docs/demo/preview.png)](https://lin7c.github.io/ai-pow/demo/)
 
 [![Iteration detail: score and expandable evidence](docs/demo/iteration-preview.png)](https://lin7c.github.io/ai-pow/demo/reports/56d5a358991bbf307d5de0cc865ffcd8cfe23a05.html)
+
+[![Multi-project dashboard: overview, per-project pages and comparison](docs/demo/dashboard-preview.png)](https://lin7c.github.io/ai-pow/demo/dashboard.html)
 
 *The preview uses clearly labeled synthetic history evaluated by the production scoring algorithm.*
 
@@ -24,13 +26,13 @@ A Git diff shows what changed. AI-PoW records more of the work behind it: human 
 
 - **A real iteration chain.** Every commit appends one hash-linked row: `cumulative(T-1) + contribution(T)`. The history is accumulated, not replayed from whatever proofs happen to still exist, so pruning an old proof cannot shrink it. `aipow index --rebuild` recomputes the chain from sealed proofs.
 - **Each rate compared with the project's own baseline** — every commit recorded before this one — plus a sparkline of the last twelve recorded commits, so a number on the run view can be read without opening a second page.
-- **Two observability pages.** `reports/<commit>.html` is a run view for one commit; `index.html` is a dashboard over the chain.
+- **Three observability pages.** `reports/<commit>.html` is a run view for one commit; `index.html` is a dashboard over the chain; the multi-project dashboard (below) aggregates several repositories into one page.
 - **Progress tracking on the dashboard.** The repository summary charts how the codebase itself grew: cumulative net lines across recorded commits (derived from Git, never from the proof), lines changed per commit, and prompts per commit, alongside the pooled insertions / deletions / lines-changed totals.
 - **Multi-project dashboard.** `aipow dashboard` aggregates several repositories into one offline page with overview, per-project and comparison views. Absolute values share one square-root scale labelled with true values, rhythm is compared on indexed curves, and the single-project AI-PoW numbers feed the comparison as recorded workload — never as a quality ranking.
 - **Expandable efficiency metrics**: human tokens per surviving edit, reading burden per message, AWC per surviving edit, retention, throughput, tool calls per edit, cache-read share, failed-tool share.
 - A session timeline drawn from real timestamps, per-file work with real paths, per-model and per-tool share tables, the agent spawn tree, and event volume by type.
 - Gaps in the chain (amend, rebase, boundary reset, unrecorded commits) are marked, not hidden.
-- **Scores lead both pages.** The current-version dashboard highlights the cumulative total; each iteration highlights its own 0–100 score. Supporting data is grouped into three collapsed sections.
+- **Scores lead the single-project pages.** The current-version dashboard highlights the cumulative total; each iteration highlights its own 0–100 score. Supporting data is grouped into three collapsed sections.
 - A bounded local recorder, hash-chained export, and verification against actual Git objects.
 - A Claude Code adapter, generic agent wrapper, and shared core for the laintas-cli development integration.
 
@@ -59,9 +61,9 @@ The post-commit hook seals the proof and writes two pages under `.git/ai-pow/`: 
 
 Existing or shared hooks are never replaced. If automatic hook installation is unavailable, integrate the printed command yourself or run `aipow seal` after each commit. For explicitly manual operation, initialize with `aipow init --no-hook`.
 
-## The two page types
+## The three page types
 
-The demo contains **8 HTML files**: one current-version overview (`docs/demo/index.html`) and seven iteration detail reports (`docs/demo/reports/<commit>.html`). Each iteration has its own standalone HTML file. Both page types share the same report generator.
+The demo contains **9 HTML files**: one current-version overview (`docs/demo/index.html`), seven iteration detail reports (`docs/demo/reports/<commit>.html`), and one multi-project dashboard (`docs/demo/dashboard.html`) that aggregates this repository with two unrecorded stand-ins. Each page is a standalone HTML file, and all three page types share the same report generator.
 
 ```bash
 # This commit: identity, human, machine, agent, artifact, timeline, result, provenance.
@@ -96,9 +98,9 @@ History follows the current commit's first-parent ancestry, not all branches. Av
 
 Reports are generated after committing and remain outside the tracked source tree. They are **not automatically uploaded to GitHub**. Share an explicit export only after reviewing its contents.
 
-### Two pages, two different questions
+### Three pages, three different questions
 
-`.git/ai-pow/reports/<commit>.html` answers "what happened between the last commit and this one". `.git/ai-pow/index.html` answers "how has this project used AI over its lifetime". The run view is the core record; the dashboard summarises many of them.
+`.git/ai-pow/reports/<commit>.html` answers "what happened between the last commit and this one". `.git/ai-pow/index.html` answers "how has this project used AI over its lifetime". The multi-project dashboard answers "how do my projects compare" — it reads each repository's own summary data, so the single-project numbers carry into the comparison unchanged. The run view is the core record; the repository summary aggregates many of them; the dashboard aggregates many summaries.
 
 Both open with comparable **rates**, because raw totals only tell you how big the change was:
 
