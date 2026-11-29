@@ -165,6 +165,16 @@ svg{display:block}
 .stat{padding:13px 14px}.stat .value{font-size:22px}.stat .label{font-size:11px}
 .stat .sub{font-size:11px}.band div{font-size:9px}
 table.compact td.opt,table.compact th.opt{display:none}}
+.dashnav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 4px}
+.dashnav button{font:600 12.5px var(--sans);padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);cursor:pointer}
+.dashnav button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mx{display:grid;gap:3px;align-items:stretch}
+.mx .hd{font:600 10px var(--mono);color:var(--muted);text-align:center;align-self:end;padding-bottom:2px}
+.mx .nm{font-size:12px;font-weight:600;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx .cl{height:22px;border-radius:3px;background:#e9e4d8}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.pick button{font:600 12px var(--sans);padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted);cursor:pointer}
+.pick button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 @media print{body{background:#fff}.topbar{border-bottom:1.5px solid #111}.btn{display:none}
 .sheet,.card,.panel,.stat,.score-hero,.iterations,.detail-group{box-shadow:none}
 .score-hero,.panel,.stat{break-inside:avoid}
@@ -674,6 +684,95 @@ draw();
 let timer;addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(draw,150)});
 """
 
+JS_DASHBOARD = HELPERS + r"""
+const projects=data.projects||[];
+const allWeeks=[...new Set(projects.flatMap(p=>Object.keys((p.git||{}).weeks||{})))].sort();
+const weeks=allWeeks.slice(-26);
+const wkChurn=(p,w)=>{const s=((p.git||{}).weeks||{})[w];return s?s.insertions+s.deletions:0};
+const scoreOf=p=>p.recorded&&p.iteration&&isNum(p.iteration.value)?Number(p.iteration.value):null;
+const survOf=p=>{const l=p.lifetime;return p.recorded&&l&&l.operations?l.retained/l.operations:null};
+const PALETTE=['#4d6b1c','#6b7f9e','#c2691e','#7a4d8f','#2e7f76','#a03d5c'];
+const colorOf={};projects.forEach((p,i)=>colorOf[p.name]=PALETTE[i%PALETTE.length]);
+let view='overview',current=projects.length?projects[0].name:null,sortKey='churn';
+const picked=new Set(projects.slice(0,3).map(p=>p.name));
+$('#crumb').innerHTML='<b>multi-project dashboard</b><span>'+projects.length+' projects</span>';
+$('#chips').innerHTML=(data.demo?chip('Demo data','warn'):'')+chip(projects.filter(p=>p.recorded).length+' of '+projects.length+' recorded','ok');
+function nav(){return '<div class="dashnav" role="group" aria-label="Dashboard views">'+[['overview','Overview'],['project','Project'],['compare','Compare']].map(([v,l])=>'<button data-view="'+v+'" aria-pressed="'+(view===v)+'">'+l+'</button>').join('')+'</div>'}
+function overview(){
+  const tot={commits:0,churn:0,net:0};
+  projects.forEach(p=>{tot.commits+=p.git.commits;tot.churn+=p.git.churn;tot.net+=p.git.net});
+  const maxCell=Math.max(1,...projects.flatMap(p=>weeks.map(w=>wkChurn(p,w))));
+  let mx='<div class="mx" style="grid-template-columns:150px repeat('+weeks.length+',1fr)"><div></div>'+weeks.map(w=>'<div class="hd">'+esc(w.slice(5))+'</div>').join('');
+  projects.forEach(p=>{mx+='<div class="nm" style="color:'+colorOf[p.name]+'">'+esc(p.name)+'</div>'+weeks.map(w=>{const v=wkChurn(p,w);const a=v?Math.pow(v/maxCell,.6):0;return '<div class="cl" title="'+esc(p.name+' · '+w+' · '+n(v,0)+' lines changed')+'" style="'+(v?'background:rgba(77,107,28,'+(0.12+0.8*a).toFixed(2)+')':'')+'"></div>'}).join('')});
+  mx+='</div>';
+  const cards=projects.map((p,i)=>{const g=p.git;const sc=scoreOf(p);
+    return '<section class="panel"><header><h3 style="color:'+colorOf[p.name]+'">'+esc(p.name)+'</h3><span class="unit">'+(p.recorded?'recorded':'git only')+'</span></header><div class="body">'
+    +kv('Net lines',(g.net>=0?'+':'')+short(g.net))+kv('Lines changed',short(g.churn))+kv('Commits',n(g.commits,0))+kv('Active days',n(g.active_days,0))
+    +kv('AI-PoW total score',sc===null?'not recorded':n(sc,1))
+    +(g.top_files&&g.top_files.length?kv('Hottest file',g.top_files[0].path.split('/').pop()+' · '+short(g.top_files[0].churn)):'')
+    +'<div class="spark" id="card-spark-'+i+'" style="margin-top:10px"></div></div></section>'}).join('');
+  return nav()+'<div class="pagehead"><div><h1>All projects</h1><p class="sub">Git progress for every project; AI-PoW process numbers where a record exists.</p></div></div>'
+  +'<div class="grid g4">'+stat('Projects',n(projects.length,0),'',projects.filter(p=>p.recorded).length+' with an AI-PoW record')+stat('Commits',n(tot.commits,0),'','first-parent, all projects')+stat('Lines changed',short(tot.churn),'','insertions + deletions')+stat('Net lines',(tot.net>=0?'+':'')+short(tot.net),'','current size growth')+'</div>'
+  +panel('Activity by week','lines changed per project · last '+weeks.length+' weeks',mx)
+  +'<div class="grid g3" style="margin-top:16px">'+cards+'</div>';
+}
+function projectView(){
+  const p=projects.find(x=>x.name===current)||projects[0];if(!p)return nav()+'<p class="note">No projects.</p>';
+  const g=p.git,l=p.lifetime||{};
+  const picks='<div class="pick" role="group" aria-label="Project">'+projects.map(x=>'<button data-proj="'+esc(x.name)+'" aria-pressed="'+(x.name===p.name)+'">'+esc(x.name)+'</button>').join('')+'</div>';
+  let head;
+  if(p.recorded&&p.iteration){
+    const aside='<h3>Process totals</h3>'+kv('Prompts',n(l.prompts||0,0))+kv('Recorded operations',n(l.operations||0,0))+kv('Survived at HEAD',pct(survOf(p)))+kv('Model calls',n(l.model_calls||0,0))+kv('Tool calls',n(l.tool_calls||0,0));
+    head=scoreHero('Total score',p.iteration.value,'','Cumulative score of all rated iterations in '+p.name+'. The total grows with recorded work; it does not measure code quality.',aside,p.iteration.grade||null);
+  }else{
+    head='<section class="score-hero"><div class="score-main"><p class="eyebrow">AI-PoW / SCORE REPORT</p><h2 class="score-label">Total score</h2><strong class="score-value">—</strong><p class="score-caption">No AI-PoW record in this repository yet. Git progress below is complete; process numbers appear once recording starts.</p></div><div class="score-aside"><h3>Git totals</h3>'+kv('Commits',n(g.commits,0))+kv('Active days',n(g.active_days,0))+kv('First commit',(g.first||'').slice(0,10))+kv('Latest commit',(g.last||'').slice(0,10))+'</div></section>';
+  }
+  const series=g.rows.map(r=>r.cum_net);
+  const prog=panel('Code progress','cumulative net lines · derived from git','<div style="margin-bottom:8px">'+kv('Net lines',(g.net>=0?'+':'')+short(g.net))+kv('Insertions',short(g.insertions))+kv('Deletions',short(g.deletions))+kv('Lines changed',short(g.churn))+'</div><div class="spark" id="proj-line"></div>');
+  const rec=p.recorded&&p.history.length;
+  const rows=rec?p.history.map(h=>({date:h.date,title:h.title,commit:h.commit,ins:h.insertions,del:h.deletions,prompts:isNum(h.prompts)?n(h.prompts,0):'—',score:h.score&&isNum(h.score.value)?n(h.score.value,1):'—'}))
+    :g.rows.slice(-30).reverse().map(r=>({date:r.date,title:r.title,commit:r.commit,ins:r.insertions,del:r.deletions,prompts:'—',score:'—'}));
+  const table='<div class="tablewrap"><table class="iterations"><thead><tr><th>Date</th><th>Commit</th><th class="r">+ / −</th><th class="r">Prompts</th><th class="r">Score</th></tr></thead><tbody>'
+    +rows.map(r=>'<tr><td class="nowrap">'+esc((r.date||'').slice(0,10))+'</td><td><span class="mono">'+esc((r.commit||'').slice(0,7))+'</span> '+esc(r.title||'')+'</td><td class="r num">+'+n(r.ins||0,0)+' / −'+n(r.del||0,0)+'</td><td class="r num">'+r.prompts+'</td><td class="r num">'+r.score+'</td></tr>').join('')+'</tbody></table></div>';
+  const hist=panel(rec?'Recorded history':'Recent commits (git)',rec?'one row per recorded commit':'no AI-PoW record · git rows only',table);
+  setTimeout(()=>{const host=document.getElementById('proj-line');if(host&&series.length)spark(series,host,colorOf[p.name])},0);
+  return nav()+picks+'<div class="pagehead"><div><h1>'+esc(p.name)+'</h1><p class="sub">'+esc(p.path)+'</p></div><div class="meta">'+(p.recorded?chip('recorded','ok'):chip('git only'))+(p.chain_verified===true?chip('chain verified','ok'):p.chain_verified===false?chip('chain broken','bad'):'')+'</div></div>'+head+prog+hist;
+}
+function rhythmSVG(sel){
+  const W=860,H=240,P=8;let paths='';
+  sel.forEach(p=>{const rows=p.git.rows;if(!rows.length)return;const peak=Math.max(...rows.map(r=>Math.abs(r.cum_net)),1);
+    const pts=rows.map((r,i)=>[P+(W-2*P)*(rows.length<2?1:i/(rows.length-1)),H-P-(H-2*P)*((r.cum_net/peak+1)/2)]);
+    paths+='<path d="M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')+'" fill="none" stroke="'+colorOf[p.name]+'" stroke-width="2"/>'});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Indexed net-line rhythm">'+paths+'</svg>';
+}
+const SORTS=[['churn','Lines changed',p=>p.git.churn],['net','Net lines',p=>p.git.net],['commits','Commits',p=>p.git.commits],['perday','Changed / active day',p=>p.git.active_days?p.git.churn/p.git.active_days:0],['score','Total score',p=>scoreOf(p)],['prompts','Prompts',p=>p.recorded?(p.lifetime||{}).prompts||0:null],['survived','Survived',p=>survOf(p)]];
+function compare(){
+  const sortFn=(SORTS.find(s=>s[0]===sortKey)||SORTS[0])[2];
+  const sel=projects.filter(p=>picked.has(p.name)).sort((a,b)=>{const va=sortFn(a),vb=sortFn(b);if(va===null&&vb===null)return 0;if(va===null)return 1;if(vb===null)return -1;return vb-va});
+  const picks='<div class="pick" role="group" aria-label="Compare projects">'+projects.map(x=>'<button data-pick="'+esc(x.name)+'" aria-pressed="'+picked.has(x.name)+'">'+esc(x.name)+'</button>').join('')+'</div>'
+    +'<div class="pick" role="group" aria-label="Sort comparison by"><span style="align-self:center;font-size:12px;color:var(--muted)">Sort by</span>'+SORTS.map(([k,l])=>'<button data-sort="'+k+'" aria-pressed="'+(sortKey===k)+'">'+l+'</button>').join('')+'</div>';
+  if(sel.length<2)return nav()+picks+'<p class="note">Pick at least two projects to compare.</p>';
+  const maxAbs=Math.max(1,...sel.flatMap(p=>[p.git.churn,Math.abs(p.git.net),scoreOf(p)||0,p.recorded?(p.lifetime||{}).prompts||0:0]));
+  const bars=(label,fn,fmt)=>'<h4 style="margin:16px 0 6px">'+label+'</h4>'+sel.map(p=>{const v=fn(p);const w=v===null?0:Math.round(Math.sqrt(Math.abs(v))/Math.sqrt(maxAbs)*100);return '<div class="comp-row"><div class="nm" style="color:'+colorOf[p.name]+'">'+esc(p.name)+'</div><div class="bar"><i style="width:'+Math.max(0,Math.min(100,w))+'%"></i></div><div class="val num">'+(v===null?'not recorded':fmt(v))+'</div></div>'}).join('');
+  const truth='<div class="tablewrap"><table class="iterations"><thead><tr><th>Project</th><th class="r">Net</th><th class="r">Changed</th><th class="r">Commits</th><th class="r">Changed / active day</th><th class="r">Total score</th><th class="r">Survived</th><th class="r">Prompts</th></tr></thead><tbody>'
+    +sel.map(p=>'<tr><td style="color:'+colorOf[p.name]+';font-weight:600">'+esc(p.name)+'</td><td class="r num">'+(p.git.net>=0?'+':'')+short(p.git.net)+'</td><td class="r num">'+short(p.git.churn)+'</td><td class="r num">'+n(p.git.commits,0)+'</td><td class="r num">'+short(p.git.active_days?p.git.churn/p.git.active_days:0)+'</td><td class="r num">'+(scoreOf(p)===null?'—':n(scoreOf(p),1))+'</td><td class="r num">'+(survOf(p)===null?'—':pct(survOf(p)))+'</td><td class="r num">'+(p.recorded?n((p.lifetime||{}).prompts||0,0):'—')+'</td></tr>').join('')+'</tbody></table></div>';
+  return nav()+picks+'<div class="pagehead"><div><h1>Compare</h1><p class="sub">Absolute bars share one square-root scale and are labelled with true values. The rhythm chart indexes each project to its own peak, so shapes compare without pretending the sizes match.</p></div></div>'
+  +panel('Absolute size','one shared square-root scale · true values on the right',bars('Lines changed',p=>p.git.churn,v=>short(v))+bars('Net lines',p=>p.git.net,v=>(v>=0?'+':'')+short(v)))
+  +panel('Recorded AI-PoW numbers','only projects with a record · total score is recorded workload, not quality',bars('Total score',p=>scoreOf(p),v=>n(v,1))+bars('Prompts',p=>p.recorded?(p.lifetime||{}).prompts||0:null,v=>n(v,0)))
+  +panel('Rhythm','net lines indexed to each project\u2019s own peak',rhythmSVG(sel))
+  +panel('True values','',truth);
+}
+function draw(){
+  $('#content').innerHTML=view==='overview'?overview():view==='project'?projectView():compare();
+  projects.forEach((p,i)=>{const host=document.getElementById('card-spark-'+i);if(host)spark(p.git.rows.map(r=>r.cum_net),host,colorOf[p.name])});
+  document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;draw()}));
+  document.querySelectorAll('[data-proj]').forEach(b=>b.addEventListener('click',()=>{current=b.dataset.proj;draw()}));
+  document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>{picked.has(b.dataset.pick)?picked.delete(b.dataset.pick):picked.add(b.dataset.pick);draw()}));
+  document.querySelectorAll('[data-sort]').forEach(b=>b.addEventListener('click',()=>{sortKey=b.dataset.sort;draw()}));
+}
+draw();
+"""
+
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E"
            "%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%23f4f1ea&#39;/%3E%3Cg transform=&#39;skewX(-16)&#39;%3E"
            "%3Crect x=&#39;12&#39; y=&#39;5&#39; width=&#39;7.2&#39; height=&#39;21.6&#39; fill=&#39;%234d6b1c&#39;/%3E"
@@ -722,3 +821,10 @@ def render(data):
 def render_index(data):
     """The repository dashboard."""
     return _page(data, JS_INDEX, "AI-PoW · Repository history", "")
+
+
+def render_dashboard(data):
+    """The multi-project dashboard: several repositories in one page."""
+    page_data = dict(data)
+    page_data.setdefault("project", "multi-project dashboard")
+    return _page(page_data, JS_DASHBOARD, "AI-PoW · Projects dashboard", "")

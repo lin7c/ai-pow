@@ -7,10 +7,10 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ai_pow import summary
+from ai_pow import git_progress, summary
 from ai_pow_scoring import (cumulative_view, iteration_contribution, iteration_step, score,
                             history_stats)
-from ai_pow_report import render, render_index
+from ai_pow_report import render, render_dashboard, render_index
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY = 86400000
@@ -156,6 +156,44 @@ def example(index, commit, shape):
                      "deletions": sum(f["deletions"] for f in commit["files"])}}
 
 
+def synth_project(name, seed, count, scale):
+    """A deterministic stand-in project with Git progress but no AI-PoW record."""
+    import random
+    from datetime import datetime, timedelta, timezone
+    rng = random.Random(seed)
+    moment = datetime(2026, 11, 27, tzinfo=timezone.utc)
+    rows, weeks, days, files = [], {}, set(), {}
+    hot = ["src/main.py", "src/api.py", "web/app.js", "README.md", "src/core.py"]
+    for _ in range(count):
+        moment -= timedelta(days=rng.choice([0, 0, 1, 1, 2, 3, 5]))
+        ins = int(rng.expovariate(1 / scale)) + 1
+        dele = int(ins * rng.uniform(0.1, 0.9))
+        path = rng.choice(hot)
+        files[path] = files.get(path, 0) + ins + dele
+        iso = moment.isocalendar()
+        slot = weeks.setdefault("%d-W%02d" % (iso[0], iso[1]),
+                                {"insertions": 0, "deletions": 0, "commits": 0})
+        slot["insertions"] += ins; slot["deletions"] += dele; slot["commits"] += 1
+        days.add(moment.date().isoformat())
+        rows.append({"commit": "%040x" % rng.getrandbits(160), "title": "Synthetic demo commit",
+                     "date": moment.isoformat(), "insertions": ins, "deletions": dele, "files": 1})
+    rows.reverse()
+    net = 0
+    for row in rows:
+        net += row["insertions"] - row["deletions"]
+        row["cum_net"] = net
+    total_ins = sum(r["insertions"] for r in rows)
+    total_del = sum(r["deletions"] for r in rows)
+    git = {"commits": len(rows), "first": rows[0]["date"], "last": rows[-1]["date"],
+           "insertions": total_ins, "deletions": total_del, "net": net,
+           "churn": total_ins + total_del, "active_days": len(days), "weeks": weeks,
+           "top_files": [{"path": p, "churn": c} for p, c in
+                         sorted(files.items(), key=lambda kv: -kv[1])[:5]],
+           "rows": rows}
+    return {"name": name, "path": "demo/" + name, "recorded": False, "chain_verified": None,
+            "git": git, "lifetime": None, "iteration": None, "history": [], "span": None}
+
+
 def main():
     output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/demo"
     (output / "reports").mkdir(parents=True, exist_ok=True)
@@ -227,6 +265,13 @@ def main():
                              "last": {"commit": rows[-1]["commit"], "date": rows[-1]["date"]}},
                     "links": {"commit": "reports/"}}
     (output / "index.html").write_text(render_index(summary_page), encoding="utf-8")
+    dashboard = {"kind": "dashboard", "demo": True, "projects": [
+        {"name": "ai-pow", "path": "demo/ai-pow", "recorded": True, "chain_verified": True,
+         "git": git_progress(ROOT), "lifetime": totals, "iteration": summary_page["iteration"],
+         "history": history, "span": summary_page["span"]},
+        synth_project("sample-service", 11, 64, 90),
+        synth_project("sample-app", 29, 38, 45)]}
+    (output / "dashboard.html").write_text(render_dashboard(dashboard), encoding="utf-8")
     for row in rows:
         print(row["score"]["value"], row["score"]["grade"], len(row["derived"]["files"]), "files |", row["title"])
     print("Demo output:", output)

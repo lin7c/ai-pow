@@ -26,6 +26,7 @@ A Git diff shows what changed. AI-PoW records more of the work behind it: human 
 - **Each rate compared with the project's own baseline** — every commit recorded before this one — plus a sparkline of the last twelve recorded commits, so a number on the run view can be read without opening a second page.
 - **Two observability pages.** `reports/<commit>.html` is a run view for one commit; `index.html` is a dashboard over the chain.
 - **Progress tracking on the dashboard.** The repository summary charts how the codebase itself grew: cumulative net lines across recorded commits (derived from Git, never from the proof), lines changed per commit, and prompts per commit, alongside the pooled insertions / deletions / lines-changed totals.
+- **Multi-project dashboard.** `aipow dashboard` aggregates several repositories into one offline page with overview, per-project and comparison views. Absolute values share one square-root scale labelled with true values, rhythm is compared on indexed curves, and the single-project AI-PoW numbers feed the comparison as recorded workload — never as a quality ranking.
 - **Expandable efficiency metrics**: human tokens per surviving edit, reading burden per message, AWC per surviving edit, retention, throughput, tool calls per edit, cache-read share, failed-tool share.
 - A session timeline drawn from real timestamps, per-file work with real paths, per-model and per-tool share tables, the agent spawn tree, and event volume by type.
 - Gaps in the chain (amend, rebase, boundary reset, unrecorded commits) are marked, not hidden.
@@ -75,6 +76,12 @@ aipow index --rebuild --html
 # Export a shareable standalone page; existing files are not overwritten.
 aipow report --html --output /path/outside/project/commit-proof.html
 aipow index --html --output /path/outside/project/history.html
+
+# Several repositories in one page: an overview, one page per project, and a
+# comparison. Git progress is shown for every repository; each recorded
+# project's own AI-PoW numbers (total score, prompts, survival) enter the
+# comparison unchanged, and unrecorded repositories are marked, not zeroed.
+aipow dashboard --html --output ~/projects.html ~/work/app ~/work/api ~/work/site
 
 # Machine-readable proof and independent verification.
 aipow report

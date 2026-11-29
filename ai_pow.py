@@ -1083,6 +1083,102 @@ class Recorder:
 SCORING_TYPES = {"human.message", "file.observed", "task.change", "coverage.gap"}
 
 
+def git_progress(root):
+    """Whole-history progress aggregates for one repository, derived from Git.
+
+    Companion to Recorder.diff_stats: nothing here comes from a proof, so a
+    repository with no AI-PoW record still has a progress row. Rows are
+    oldest first and carry the running net line count.
+    """
+    empty = {"commits": 0, "first": None, "last": None, "insertions": 0, "deletions": 0,
+             "net": 0, "churn": 0, "active_days": 0, "weeks": {}, "top_files": [], "rows": []}
+    try:
+        log = git(root, "log", "--first-parent", "--numstat",
+                  "--format=%x00%H%x1f%s%x1f%cI").decode("utf-8", "replace")
+    except Exception:
+        return empty
+    rows, files, weeks, days = [], {}, {}, set()
+    for block in log.split("\x00")[1:]:
+        head, _, rest = block.partition("\n")
+        parts = (head.split("\x1f") + ["", "", ""])[:3]
+        ins = dele = count = 0
+        for line in rest.splitlines():
+            fields = line.split("\t")
+            if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
+                path = fields[2].split(" => ")[-1].strip("{}")
+                ins += int(fields[0]); dele += int(fields[1]); count += 1
+                files[path] = files.get(path, 0) + int(fields[0]) + int(fields[1])
+        try:
+            moment = datetime.fromisoformat(parts[2])
+            iso = moment.isocalendar()
+            week = "%d-W%02d" % (iso[0], iso[1])
+            day = parts[2][:10]
+        except Exception:
+            week, day = None, parts[2][:10]
+        if week:
+            slot = weeks.setdefault(week, {"insertions": 0, "deletions": 0, "commits": 0})
+            slot["insertions"] += ins; slot["deletions"] += dele; slot["commits"] += 1
+        if day:
+            days.add(day)
+        rows.append({"commit": parts[0], "title": parts[1][:120], "date": parts[2],
+                     "insertions": ins, "deletions": dele, "files": count})
+    rows.reverse()
+    net = 0
+    for row in rows:
+        net += row["insertions"] - row["deletions"]
+        row["cum_net"] = net
+    total_ins = sum(r["insertions"] for r in rows)
+    total_del = sum(r["deletions"] for r in rows)
+    return {"commits": len(rows), "first": rows[0]["date"] if rows else None,
+            "last": rows[-1]["date"] if rows else None,
+            "insertions": total_ins, "deletions": total_del, "net": net,
+            "churn": total_ins + total_del, "active_days": len(days), "weeks": weeks,
+            "top_files": [{"path": p, "churn": c} for p, c in
+                          sorted(files.items(), key=lambda kv: -kv[1])[:5]],
+            "rows": rows}
+
+
+def dashboard_data(roots):
+    """Aggregate several repositories into one dashboard payload.
+
+    Each project keeps its own AI-PoW layer when a record exists (the single
+    project's numbers enter the shared comparison unchanged); projects
+    without a record contribute their Git progress only and are marked
+    recorded=False so the page can show the gap instead of a zero.
+    """
+    projects = []
+    for item in roots:
+        root = Path(item)
+        entry = {"name": root.name, "path": str(root), "recorded": False,
+                 "chain_verified": None, "git": git_progress(root),
+                 "lifetime": None, "iteration": None, "history": [], "span": None}
+        try:
+            recorder = Recorder(root)
+        except Exception:
+            recorder = None
+        if recorder is not None and recorder.database.is_file():
+            try:
+                index = recorder.index_data()
+                entry.update(recorded=True, chain_verified=index["chain_verified"],
+                             lifetime=index["lifetime"], iteration=index["iteration"],
+                             history=index["history"], span=index["span"])
+            except Exception:
+                pass  # A broken record reads as unrecorded, never as zeros.
+        projects.append(entry)
+    return {"kind": "dashboard", "projects": projects}
+
+
+def dashboard_html(roots, destination):
+    from ai_pow_report import render_dashboard
+    html = render_dashboard(dashboard_data(roots)).encode("utf-8")
+    if len(html) > 8 * 1024 * 1024:
+        raise ValueError("HTML dashboard exceeds 8 MiB")
+    with open(destination, "xb") as out:
+        os.chmod(destination, 0o600)
+        out.write(html)
+    return Path(destination)
+
+
 def score_inputs(root, proof, events):
     """Shared by scoring and by the derived report breakdown: one blob pass."""
     from ai_pow_scoring import collect_evidence, fingerprints
@@ -1510,6 +1606,10 @@ def main(argv=None):
     index.add_argument("--rebuild", action="store_true", help="Recompute the iteration chain from sealed proofs")
     index.add_argument("--html", action="store_true", help="Generate the repository summary page")
     index.add_argument("--output", help="Export HTML to a new file; existing files are preserved")
+    dash = sub.add_parser("dashboard")
+    dash.add_argument("paths", nargs="+", help="Repositories to aggregate into one dashboard")
+    dash.add_argument("--html", action="store_true", help="Generate the self-contained multi-project dashboard")
+    dash.add_argument("--output", help="Export HTML to a new file; existing files are preserved")
     task = sub.add_parser("task")
     task.add_argument("task_id")
     task.add_argument("--status", choices=("active", "completed", "dropped"), required=True)
@@ -1565,6 +1665,9 @@ def main(argv=None):
                       if args.html or args.output else {**rebuilt, **recorder.index_data(args.commit)})
         elif action == "report":
             result = {"report": str(recorder.html_report(args.commit, args.output))} if args.html or args.output else recorder.proof(args.commit)
+        elif action == "dashboard":
+            result = ({"dashboard": str(dashboard_html(args.paths, args.output or "ai-pow-dashboard.html"))}
+                      if args.html or args.output else dashboard_data(args.paths))
         elif action == "verify":
             result = verify_bundle(recorder.root, args.bundle) if args.bundle else recorder.verify(args.commit)
         elif action == "export":
