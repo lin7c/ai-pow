@@ -170,6 +170,8 @@ def main():
         chain.append({"contribution": contribution, "cumulative": cumulative})
         metrics, evidence = row["summary"], row["score"]["evidence"]
         history.append({"commit": row["commit"], "title": row["title"], "date": row["date"],
+                        "insertions": row["diff"]["insertions"], "deletions": row["diff"]["deletions"],
+                        "diff_files": row["diff"]["files"],
                         "seq": index + 1, "continues": True,
                         "score": row["score"], "total": cumulative["score_total"],
                         "span_ms": metrics["window"]["span_ms"],

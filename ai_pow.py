@@ -690,6 +690,25 @@ class Recorder:
             numbers[field] = int(match.group(1)) if match else 0
         return numbers
 
+    def _diff_between(self, base, commit):
+        """Shortstat for one commit against its parent, derived from Git.
+
+        Same contract as diff_stats but addressed by refs, so the index can
+        attach line counts to chain rows whose proofs predate diff capture.
+        Returns None when Git cannot answer (shallow clone, missing parent).
+        """
+        try:
+            args = ("diff", "--shortstat", base, commit) if base else (
+                "show", "--shortstat", "--format=", commit)
+            text = git(self.root, *args).decode("utf-8", "replace")
+        except Exception:
+            return None
+        numbers = {}
+        for field, word in (("files", "file"), ("insertions", "insertion"), ("deletions", "deletion")):
+            match = re.search(r"(\d+) " + word, text)
+            numbers[field] = int(match.group(1)) if match else 0
+        return numbers
+
     def _ledger(self, db):
         db.execute("CREATE TABLE IF NOT EXISTS iterations(seq INTEGER PRIMARY KEY, commit_id TEXT UNIQUE"
                    " NOT NULL, hash TEXT NOT NULL, body TEXT NOT NULL)")
@@ -812,7 +831,11 @@ class Recorder:
         history = []
         for body in chain:
             contribution, cumulative = body["contribution"], body["cumulative"]
+            diff = self._diff_between(body.get("parent"), body["commit"])
             history.append({**self.commit_meta_row(body["commit"]),
+                            "insertions": diff["insertions"] if diff else None,
+                            "deletions": diff["deletions"] if diff else None,
+                            "diff_files": diff["files"] if diff else None,
                             "seq": body["seq"], "continues": body["continues"],
                             "score": contribution.get("score"), "total": cumulative["score_total"],
                             "span_ms": contribution.get("span_ms"),

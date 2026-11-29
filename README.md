@@ -25,6 +25,7 @@ A Git diff shows what changed. AI-PoW records more of the work behind it: human 
 - **A real iteration chain.** Every commit appends one hash-linked row: `cumulative(T-1) + contribution(T)`. The history is accumulated, not replayed from whatever proofs happen to still exist, so pruning an old proof cannot shrink it. `aipow index --rebuild` recomputes the chain from sealed proofs.
 - **Each rate compared with the project's own baseline** — every commit recorded before this one — plus a sparkline of the last twelve recorded commits, so a number on the run view can be read without opening a second page.
 - **Two observability pages.** `reports/<commit>.html` is a run view for one commit; `index.html` is a dashboard over the chain.
+- **Progress tracking on the dashboard.** The repository summary charts how the codebase itself grew: cumulative net lines across recorded commits (derived from Git, never from the proof), lines changed per commit, and prompts per commit, alongside the pooled insertions / deletions / lines-changed totals.
 - **Expandable efficiency metrics**: human tokens per surviving edit, reading burden per message, AWC per surviving edit, retention, throughput, tool calls per edit, cache-read share, failed-tool share.
 - A session timeline drawn from real timestamps, per-file work with real paths, per-model and per-tool share tables, the agent spawn tree, and event volume by type.
 - Gaps in the chain (amend, rebase, boundary reset, unrecorded commits) are marked, not hidden.

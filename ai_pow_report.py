@@ -502,6 +502,10 @@ const durations=series.map(p=>isNum(p.span_ms)?p.span_ms/3600000:null);
 const cacheShare=series.map(p=>p.input_tokens?p.cached_input_tokens/p.input_tokens:null);
 const failShare=series.map(p=>p.tool_calls?p.failed_tool_calls/p.tool_calls:null);
 const scoreSeries=series.map(p=>p.score?Number(p.score.value):null);
+const netSeries=[];{let cum=0,seen=false;for(const p of series){if(isNum(p.insertions)&&isNum(p.deletions)){cum+=p.insertions-p.deletions;seen=true;netSeries.push(cum)}else netSeries.push(seen?cum:null)}}
+const churnSeries=series.map(p=>isNum(p.insertions)&&isNum(p.deletions)?p.insertions+p.deletions:null);
+const totIns=series.reduce((t,p)=>t+(isNum(p.insertions)?p.insertions:0),0);
+const totDel=series.reduce((t,p)=>t+(isNum(p.deletions)?p.deletions:0),0);
 const lastOf=values=>{for(let i=values.length-1;i>=0;i--)if(isNum(values[i]))return values[i];return null};
 const prevOf=values=>{let found=0;for(let i=values.length-1;i>=0;i--)if(isNum(values[i])&&++found===2)return values[i];return null};
 function delta(values,invert){
@@ -587,6 +591,16 @@ $('#content').innerHTML=`
     kv('Task fulfillment',lt.task_attempts?pct(lt.task_fulfillment,1):null),
     kv('Commits scored',n(lt.scored_commits,0)+' / '+n(lt.commits,0))].join(''))}
 </div>
+<div class="grid">
+  ${panel('Code progress','cumulative net lines · recorded commits only · derived from git',
+    '<div id="chart-progress"></div>'
+    +'<div style="margin-top:10px">'+kv('Net lines (recorded commits)',isNum(lastOf(netSeries))?short(lastOf(netSeries)):null)
+    +kv('Insertions',short(totIns))+kv('Deletions',short(totDel))+kv('Lines changed',short(totIns+totDel))+'</div>')}
+</div>
+<div class="grid g2">
+  ${panel('Lines changed per commit','insertions + deletions · oldest → newest','<div id="chart-changes"></div>')}
+  ${panel('Prompts per commit','human messages · oldest → newest','<div id="chart-prompts"></div>')}
+</div>
 ${total?`<div class="grid">
   ${panel('Cumulative score','derived · '+total.algorithm,
     `<div class="big-total"><b class="num">${n(total.value,1)}</b>
@@ -636,6 +650,10 @@ function draw(){
   line('#chart-retention',[{name:'survived',values:survival.map(v=>isNum(v)?v*100:null),color:'#4d6b1c'},
     {name:'reworked',values:survival.map(v=>isNum(v)?(1-v)*100:null),color:'#c2691e'}],{max:100,fmt:v=>Math.round(v)+'%',label:'Retention and rework'});
   bars('#chart-volume',series.map(p=>p.retained),series.map(p=>p.commit.slice(0,7)+' · '+n(p.retained,0)+' surviving edits'));
+  line('#chart-progress',[{name:'cumulative net lines',values:netSeries,color:'#4d6b1c'}],
+    {label:'Cumulative net lines from recorded commits',fmt:v=>short(v)});
+  bars('#chart-changes',churnSeries,series.map(p=>p.commit.slice(0,7)+' · '+n(isNum(p.insertions)&&isNum(p.deletions)?p.insertions+p.deletions:null,0)+' lines changed'));
+  bars('#chart-prompts',series.map(p=>p.prompts),series.map(p=>p.commit.slice(0,7)+' · '+n(p.prompts,0)+' prompts'));
 }
 
 const indexGrids=[...$('#content').querySelectorAll(':scope > .grid')];
@@ -647,10 +665,10 @@ scoreLayout(scoreHero('Total score',total?total.value:null,'','The cumulative sc
   (isNum(stats.average)?kv('Average commit score',n(stats.average,1)):'')+
   (latestScore?kv('Latest commit',latestScore.value+' · grade '+latestScore.grade):'')+
   '<p class="note">Total = previous total + this iteration score. The total grows with recorded work; it does not measure code quality.</p>'),[
-  ['Efficiency & trends','Human input, cost, retention and execution',indexGrids.slice(3,5)],
+  ['Efficiency & trends','Human input, cost, retention and execution',[indexGrids[3],indexGrids[4],indexGrids[9]]],
   ['Usage & development style','Models, tools, artifacts and development patterns',[indexGrids[5],indexGrids[7]]],
-  ['Scoring & accumulation','Algorithms, accumulation rules and chain verification',indexGrids.slice(8)]
-],historyView,[indexGrids[0],indexGrids[1],indexGrids[2]]);
+  ['Scoring & accumulation','Algorithms, accumulation rules and chain verification',indexGrids.slice(10)]
+],historyView,[indexGrids[0],indexGrids[1],indexGrids[2],indexGrids[8]]);
 $('#content').addEventListener('toggle',()=>requestAnimationFrame(draw),true);
 draw();
 let timer;addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(draw,150)});
