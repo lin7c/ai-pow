@@ -47,8 +47,8 @@ class DashboardTests(unittest.TestCase):
             out = Path(tmp) / "dash.html"
             ai_pow.dashboard_html([root], out)
             html = out.read_text(encoding="utf-8")
-            self.assertIn("multi-project dashboard", html)
-            self.assertIn("Code progress", html)
+            self.assertIn("aipow-portfolio-v2", html)
+            self.assertNotIn("a.py", html)  # Zero file path leakage into public HTML.
 
 
 if __name__ == "__main__":

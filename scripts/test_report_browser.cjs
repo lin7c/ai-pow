@@ -1,4 +1,4 @@
-// Development-only browser checks. The generated pages have no dependencies.
+// Development-only browser checks for the AI-PoW v2 minimalist portfolio UI.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -6,99 +6,81 @@ const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({headless: true,
-    ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {}),
+  });
   try {
-    const page = await browser.newPage({viewport: {width: 1440, height: 1060}, reducedMotion: 'reduce'});
+    const page = await browser.newPage({viewport: {width: 1440, height: 960}, reducedMotion: 'reduce'});
     const errors = [], requests = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.on('request', request => {if (/^https?:/.test(request.url())) requests.push(request.url());});
-    const folder = path.resolve(process.argv[2] || 'docs/demo');
-    const reports = fs.readdirSync(path.join(folder, 'reports')).filter(f => f.endsWith('.html'));
-    assert.ok(reports.length >= 2, 'a run view per recorded commit');
-    const scoreLeads = async (label, expected) => {
-      const hero = page.locator('.score-hero');
-      assert.equal(await hero.locator('h2').textContent(), label);
-      const value = await hero.locator('.score-value').textContent();
-      assert.ok(value.startsWith(Number(expected).toLocaleString('en-US', {maximumFractionDigits: 1})));
-      const box = await hero.boundingBox();
-      assert.ok(box.y < 260, 'primary score is visible immediately');
-      assert.equal(await page.locator('details[open]').count(), 0, 'secondary metrics start collapsed');
-      for (const summary of await page.locator('details > summary').all()) {
-        await summary.click();
-        assert.equal(await summary.evaluate(el => el.parentElement.open), true);
-      }
-    };
-
-    // ---- Repository dashboard ----------------------------------------------
-    await page.goto(pathToFileURL(path.join(folder, 'index.html')).href);
-    await page.locator('.score-hero').waitFor();
-    assert.equal(await page.evaluate(() => scrollY), 0, 'the page does not jump on load');
-    assert.equal(await page.locator('.stat').count(), 8, 'eight supporting metrics remain available');
-    const chainText = await page.locator('#content').textContent();
-    assert.ok(/T-1 \+ this commit/.test(chainText), 'the dashboard states the iteration rule');
-    const chain = await page.evaluate(() => JSON.parse(document.querySelector('#report-data').textContent));
-    assert.equal(chain.chain_verified, true, 'the ledger linkage is checked');
-    assert.equal(chain.chain_length, chain.history.length, 'every recorded commit is a chain row');
-    // T = T-1 + contribution, read straight off the rendered rows.
-    const running = chain.history.map(r => Number(r.total)).reverse();
-    const adds = chain.history.map(r => Number(r.score.value)).reverse();
-    running.forEach((value, i) => assert.ok(Math.abs(value - (i ? running[i - 1] : 0) - adds[i]) < 1e-6,
-                                            `row ${i} is not previous + contribution`));
-    assert.equal(await page.locator('.panel svg').count() >= 4, true, 'trend charts are drawn');
-    await scoreLeads('Total score', chain.iteration.value);
-    const rowCount = await page.evaluate(() => JSON.parse(document.querySelector('#report-data').textContent).history.length);
-    assert.equal(await page.locator('tbody tr').count() >= rowCount, true, 'one table row per commit');
-    const totals = await page.evaluate(() => {
-      const d = JSON.parse(document.querySelector('#report-data').textContent);
-      const ops = d.history.reduce((t, p) => t + p.operations, 0);
-      const kept = d.history.reduce((t, p) => t + p.retained, 0);
-      return {sum: d.history.reduce((t, p) => t + Number(p.score.value), 0), total: Number(d.iteration.value),
-              pooled: kept / ops, reported: Number(d.lifetime.artifact_survival),
-              mean: d.history.reduce((t, p) => t + p.retained / p.operations, 0) / d.history.length};
+    page.on('request', request => {
+      if (/^https?:/.test(request.url())) requests.push(request.url());
     });
-    assert.ok(Math.abs(totals.sum - totals.total) < 1e-6, 'the total is the exact sum of commit scores');
-    assert.ok(Math.abs(totals.pooled - totals.reported) < 1e-4, 'lifetime ratios are pooled');
-    assert.ok(Math.abs(totals.mean - totals.reported) > 1e-4, 'pooled is not the mean of per-commit ratios');
 
-    // ---- Commit run view ----------------------------------------------------
-    const href = await page.locator('tbody a').first().getAttribute('href');
-    const proofFile = path.basename(href);
-    assert.ok(fs.existsSync(path.join(folder, 'reports', proofFile)), 'the linked run view exists');
-    await page.locator('tbody a').first().click();
-    await page.locator('.score-hero').waitFor();
-    assert.equal(await page.locator('.stat').count(), 6, 'six supporting metrics remain available');
-    assert.equal(await page.locator('.stat .spark svg').count(), 6, 'each rate carries its own trend');
-    const runText = await page.locator('#content').textContent();
-    assert.ok(/baseline/.test(runText), 'rates are compared with the project baseline');
-    assert.ok(await page.locator('.delta').count() >= 3, 'the comparison is shown per rate');
-    await scoreLeads('Iteration score', await page.evaluate(() => JSON.parse(document.querySelector('#report-data').textContent).current.score.value));
-    assert.equal(await page.locator('#waterfall svg').count(), 1, 'the session timeline is drawn');
-    assert.ok(await page.locator('.tree').count() > 0, 'the agent topology is drawn');
-    assert.ok(/├─|└─/.test(await page.locator('.tree').first().textContent()), 'as a tree');
-    assert.ok(await page.locator('tbody tr').count() > 0, 'per-file work is listed');
-    assert.equal(await page.locator('.prov div').count(), 3, 'observed / derived / inferred');
-    const text = await page.locator('#content').textContent();
-    for (const label of ['Human steering', 'Unit cost', 'Retention', 'Throughput', 'Autonomy',
-                         'Cache read share', 'Actually paid', 'Failed results', 'Coverage gaps'])
-      assert.ok(text.includes(label), `the run view shows ${label}`);
-    if (process.env.REPORT_SCREENSHOT) await page.screenshot({path: process.env.REPORT_SCREENSHOT, fullPage: true});
+    const folder = path.resolve(process.argv[2] || 'docs/demo');
+    const htmlPath = path.join(folder, 'index.html');
+    assert.ok(fs.existsSync(htmlPath), 'demo index.html exists');
 
-    for (const width of [375, 720, 1024]) {
+    await page.goto(pathToFileURL(htmlPath).href);
+    await page.locator('.token-figure').waitFor();
+
+    // 1. Hero tokens & maintenance visible above the fold
+    const tokText = await page.locator('.token-figure').textContent();
+    assert.equal(tokText.trim(), '1.42B', 'hero displays formatted total tokens');
+    const maintText = await page.locator('.maint-figure').textContent();
+    assert.ok(maintText.includes('418'), 'hero displays maintenance duration');
+
+    // 2. Hover opens Donut pie popover & supports Model <-> Repo toggle
+    const pop = page.locator('#pie-popover');
+    assert.equal(await page.locator('#token-trigger-wrap.open').count(), 0, 'pie starts closed');
+    await page.locator('#token-trigger').hover();
+    await page.locator('#token-trigger-wrap.open').waitFor();
+    assert.equal(await pop.locator('svg .donut-slice').count(), 4, '4 model source slices');
+    assert.ok((await pop.textContent()).includes('Claude Opus 4.6'), 'default pie shows model sources');
+    if (process.env.SCREENSHOT_HOVER) {
+      await page.screenshot({path: process.env.SCREENSHOT_HOVER, fullPage: true});
+    }
+
+    // Switch pie tab to By Repo
+    await pop.locator('[data-pie-mode="repo"]').click();
+    assert.ok((await pop.textContent()).includes('Helpwo'), 'repo tab shows repo shares');
+    // Dismiss via Escape
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#token-trigger-wrap.open').count(), 0, 'Escape dismisses pie');
+
+    // 3. Repo table: code volume, 3-segment effectiveness bar, inline drawer expand
+    assert.equal(await page.locator('.repo-row').count(), 4, '4 repos listed under Laintas');
+    await page.locator('.repo-row').first().click();
+    assert.equal(await page.locator('.repo-drawer.open').count(), 1, 'inline drawer expands');
+    assert.ok((await page.locator('.repo-drawer.open').textContent()).includes('功能扩展'), 'drawer shows breakdown');
+    if (process.env.SCREENSHOT_DEFAULT) {
+      await page.screenshot({path: process.env.SCREENSHOT_DEFAULT, fullPage: true});
+    }
+
+    // 4. Multi-project switcher works
+    await page.locator('#project-select').selectOption('research-lab');
+    assert.equal(await page.locator('.repo-row').count(), 2, 'switching project updates repo list');
+    assert.equal((await page.locator('.token-figure').textContent()).trim(), '96.42M');
+    await page.locator('#project-select').selectOption('laintas');
+
+    // 5. Responsive overflow check across viewports
+    for (const width of [375, 720, 1024, 1440]) {
       await page.setViewportSize({width, height: 900});
-      for (const file of ['index.html', ...reports.map(name => path.join('reports', name))]) {
-        await page.goto(pathToFileURL(path.join(folder, file)).href);
-        await page.locator('.score-hero').waitFor();
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true,
-                     `${file} overflows at ${width}px`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+      assert.equal(overflow, false, `no horizontal overflow at ${width}px`);
+      if (width === 375 && process.env.SCREENSHOT_MOBILE) {
+        await page.screenshot({path: process.env.SCREENSHOT_MOBILE, fullPage: true});
       }
     }
-    await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
-    assert.equal(await page.locator('details:not([open])').count(), 0, 'print includes all evidence');
-    await page.evaluate(() => dispatchEvent(new Event('afterprint')));
-    assert.equal(await page.locator('details[open]').count(), 0, 'print restores collapsed state');
-    assert.deepEqual(errors, []);
-    assert.deepEqual(requests, []);
-    console.log('Browser checks passed: score hierarchy, exact values, expandable evidence, mobile, privacy, offline.');
-  } finally { await browser.close(); }
-})().catch(error => {console.error(error); process.exitCode = 1;});
+
+    assert.deepEqual(errors, [], 'zero runtime page errors');
+    assert.deepEqual(requests, [], 'zero external network requests');
+    console.log('Browser checks passed: hero tokens, hover pie (model+repo), maintenance, repo effectiveness, multi-project switch, responsive, offline.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -21,4 +21,4 @@ Documentation = "https://github.com/lin7c/ai-pow/blob/main/docs/PROTOCOL-v0.1.md
 aipow = "ai_pow:main"
 
 [tool.setuptools]
-py-modules = ["ai_pow", "ai_pow_scoring", "ai_pow_report"]
+py-modules = ["ai_pow", "ai_pow_scoring", "ai_pow_report", "ai_pow_portfolio"]

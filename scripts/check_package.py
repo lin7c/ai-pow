@@ -21,7 +21,7 @@ def main():
         result = subprocess.run([str(environment / "bin/aipow"), "--version"],
                                 capture_output=True, text=True, check=True, timeout=15)
         assert result.stdout.strip() == "0.8.0", result.stdout
-        subprocess.run([str(python), "-c", "import ai_pow, ai_pow_scoring, ai_pow_report; assert ai_pow.APP_VERSION == '0.8.0'; assert ai_pow_scoring.ALGORITHM == 'retention-v2'; assert callable(ai_pow_report.render)"],
+        subprocess.run([str(python), "-c", "import ai_pow, ai_pow_scoring, ai_pow_report, ai_pow_portfolio; assert ai_pow.APP_VERSION == '0.8.0'; assert ai_pow_scoring.ALGORITHM == 'retention-v2'; assert callable(ai_pow_report.render); assert callable(ai_pow_portfolio.collect_portfolio_snapshot)"],
                        cwd=work, check=True, timeout=15)
         print("Installed console entry point: " + result.stdout.strip())
 

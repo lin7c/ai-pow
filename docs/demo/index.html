@@ -1,423 +1,665 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xGGiXLM/sTrLPe+DXT/SMTLFaAYmMJmtGbWpPGfG3sE='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%23f4f1ea&#39;/%3E%3Cg transform=&#39;skewX(-16)&#39;%3E%3Crect x=&#39;12&#39; y=&#39;5&#39; width=&#39;7.2&#39; height=&#39;21.6&#39; fill=&#39;%234d6b1c&#39;/%3E%3Crect x=&#39;22.4&#39; y=&#39;11.4&#39; width=&#39;7.2&#39; height=&#39;15.2&#39; fill=&#39;%231d201b&#39;/%3E%3C/g%3E%3C/svg%3E"><title>AI-PoW · Repository history</title><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cqyY1tYMvflvS0+uuV6/O+je1+ZrsvOnxi+hUxukIYw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;6&#39; fill=&#39;%23f7f6f2&#39;/%3E%3Cg transform=&#39;skewX(-14)&#39;%3E%3Crect x=&#39;11&#39; y=&#39;6&#39; width=&#39;6.5&#39; height=&#39;20&#39; fill=&#39;%232b5b2e&#39;/%3E%3Crect x=&#39;20.5&#39; y=&#39;12&#39; width=&#39;6.5&#39; height=&#39;14&#39; fill=&#39;%23161814&#39;/%3E%3C/g%3E%3C/svg%3E"><title>Laintas · AI-PoW</title><style>
 :root{
---paper:#f4f1ea;--card:#ffffff;--card2:#fbfaf4;--ink:#1d201b;--muted:#68705f;
---dim:#9aa08e;--line:#e4dfd1;--line2:#d5cfbc;
---accent:#4d6b1c;--accent-ink:#3c5514;--accent-tint:#eef3dc;
---good:#357a2b;--good-bg:#e9f4e2;--warn:#a86f08;--warn-bg:#faf0d7;--bad:#b23a2a;--bad-bg:#fae9e4;
---slate:#6b7f9e;--amber:#c2691e;
---mono:'SFMono-Regular',ui-monospace,Consolas,'Liberation Mono',Menlo,monospace;
---sans:'Avenir Next','Helvetica Neue','Noto Sans CJK SC',Arial,sans-serif}
+  --bg:#f7f6f2;
+  --surface:#ffffff;
+  --surface-tint:#f1efe8;
+  --ink:#161814;
+  --muted:#53584e;
+  --subtle:#666b60;
+  --line:#e2dfd5;
+  --line-strong:#cbc6b8;
+  --exp:#2b5b2e;
+  --evo:#7f957a;
+  --rew:#b84b23;
+  --accent:#2b5b2e;
+  --accent-soft:#e8f0e6;
+  --focus:#2b5b2e;
+  --sans:'IBM Plex Sans','Avenir Next','PingFang SC','Noto Sans CJK SC','Helvetica Neue',sans-serif;
+  --mono:'IBM Plex Mono','SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:var(--accent-ink);text-decoration:none}a:hover{text-decoration:underline}
-button,select{font:inherit;color:inherit}button{cursor:pointer}
-button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-h1,h2,h3,h4,p,table{margin:0}
+html{background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
+::selection{background:var(--accent-soft);color:var(--ink)}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--subtle)}
+h1,h2,h3,p,ul{margin:0}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
 .num{font-variant-numeric:tabular-nums}
-.shell{max-width:1180px;margin:0 auto;padding:0 32px 56px}
-.skip{position:absolute;top:-80px;left:16px;background:#fff;color:#000;padding:10px;z-index:9}.skip:focus{top:8px}
-.topbar{background:var(--paper);border-bottom:2px solid var(--ink)}
-.topbar .shell{padding-block:0;display:flex;align-items:center;gap:14px;min-height:60px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font:700 14px var(--sans);letter-spacing:.03em}
-.mark{display:flex;gap:3px;transform:skew(-16deg)}.mark i{width:5px;height:15px;background:var(--accent)}
-.mark i:last-child{height:10px;align-self:flex-end;background:var(--ink)}
-.crumb{color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
-.crumb b{color:var(--ink);font-weight:400}
-.spacer{flex:1}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:20px;padding:3px 11px;font-size:11.5px;color:var(--muted);background:#fff;white-space:nowrap}
-.chip.ok{color:var(--good);border-color:#bcd6ae;background:var(--good-bg)}
-.chip.warn{color:var(--warn);border-color:#e3cf9a;background:var(--warn-bg)}
-.chip.dot:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
-.btn{border:1px solid var(--line2);background:#fff;color:var(--muted);padding:6px 13px;font-size:12px;border-radius:6px;min-height:34px;display:inline-flex;align-items:center;gap:6px}
-.btn:hover{color:var(--ink);border-color:var(--dim);text-decoration:none}
-.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:26px 0 18px}
-.pagehead h1{font:650 25px/1.3 var(--sans);letter-spacing:-.01em;overflow-wrap:anywhere;max-width:840px}
-.pagehead .sub{color:var(--muted);font-size:12.5px;margin-top:7px}
-.pagehead .meta{display:flex;gap:8px;flex-wrap:wrap}
-.hint{color:var(--dim);font-size:11.5px}
-.grid{display:grid;gap:16px;margin-bottom:18px}
-.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.g21{grid-template-columns:2fr 1fr}.g12{grid-template-columns:1fr 2fr}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.stat .label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.stat .value{font:500 27px/1.25 var(--mono);letter-spacing:-.02em;overflow-wrap:anywhere}
-.stat .value em{font:400 12px var(--mono);color:var(--dim);font-style:normal;margin-left:5px}
-.stat .sub{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.stat .spark{margin-top:9px;height:30px}
-.delta{font:11px var(--mono);color:var(--muted);white-space:nowrap}
-.delta.up:before{content:'▲ ';color:var(--dim)}.delta.down:before{content:'▼ ';color:var(--dim)}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0;display:flex;flex-direction:column;overflow:hidden}
-.panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px 0}
-.panel>header h3{font:600 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.panel>header .unit{font-size:11px;color:var(--dim);text-align:right}
-.panel .body{padding:14px 20px 18px;min-width:0;flex:1}
-.panel .body.flush{padding:6px 0 0}
-.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px dotted var(--line2);color:var(--muted);font-size:13px}
-.kv:last-child{border-bottom:0}.kv span,.kv b{min-width:0;overflow-wrap:anywhere}
-.kv b{color:var(--ink);font:600 13px var(--mono);text-align:right}
-.kv b.good{color:var(--good)}.kv b.bad{color:var(--bad)}.kv b.warn{color:var(--warn)}
-.kv.none b{color:var(--dim)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;color:var(--muted);font-weight:500;font-size:11.5px;padding:9px 14px;border-bottom:1.5px solid var(--line2)}
-.scroll thead th{position:sticky;top:0;z-index:1;background:var(--card)}
-td{padding:9px 14px;border-bottom:1px solid var(--line);color:var(--muted);overflow-wrap:anywhere}
-tr:last-child td{border-bottom:0}
-td.key{color:var(--ink)}td.r,th.r{text-align:right}
-.bar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
-.bar i{display:block;height:6px;background:var(--accent);min-width:1px;border-radius:3px}
-.track{flex:1;max-width:120px;height:6px;background:#efead9;border-radius:3px;overflow:hidden}
-.scroll{max-height:360px;overflow:auto}
-.tree{font:12.5px/1.8 var(--mono);color:var(--muted);white-space:pre;overflow:auto;max-height:210px;margin:0}
-.tree b{color:var(--accent-ink);font-weight:400}
-.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:11.5px;margin-top:10px}
-.legend i{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px;border-radius:2px}
-svg{display:block}
-.axis{fill:var(--dim);font:11px var(--mono)}
-.note{color:var(--muted);font-size:12px;margin-top:10px;line-height:1.7}
-.prov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.prov div{border:1px solid var(--line);border-radius:10px;padding:13px 15px 15px;background:var(--card2)}
-.prov h4{font:600 11.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
-.prov ul{margin:0;padding-left:16px;color:var(--muted);font-size:12.5px;line-height:1.85}
-.prov .obs{color:var(--accent-ink)}.prov .der{color:var(--warn)}.prov .inf{color:var(--slate)}
-.checks{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
-.big-total{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
-.big-total b{font:500 42px/1 var(--mono);letter-spacing:-.03em}
-.pattern b{font:600 22px var(--sans);letter-spacing:-.01em;display:block;margin-bottom:4px}
-.lvl{display:grid;grid-template-columns:minmax(0,1fr) 82px;gap:6px 12px;padding:8px 0;border-bottom:1px dotted var(--line2);font-size:13px;color:var(--muted)}
-.lvl:last-child{border-bottom:0}
-.lvl .tag{text-align:right;font:600 11px var(--mono);letter-spacing:.06em}
-.lvl .tag.high{color:var(--warn)}.lvl .tag.low{color:var(--good)}.lvl .tag.medium{color:var(--muted)}
-.lvl .why{grid-column:1/3;color:var(--dim);font-size:11.5px}
-.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line2);padding-top:14px;margin-top:26px}
-/* Score hero: the number, its grade band, and the anchors that judge it. */
-.score-hero{display:grid;grid-template-columns:1.15fr 1fr;border:1px solid var(--line2);border-radius:14px;background:var(--card);overflow:hidden;margin-bottom:20px}
-.score-main{padding:28px 32px}
-.eyebrow{font-size:11.5px;letter-spacing:.14em;color:var(--accent-ink);margin-bottom:12px;font-weight:600}
-.score-label{font-size:18px;font-weight:550}
-.score-value{display:block;font:500 clamp(68px,7.5vw,96px)/1.1 var(--mono);letter-spacing:-.045em;color:var(--ink);margin:8px 0 2px}
-.score-value small{font-size:20px;letter-spacing:0;color:var(--dim);margin-left:10px}
-.score-value .grade{display:inline-block;background:var(--accent);color:#fff;font:700 16px var(--mono);border-radius:6px;padding:2px 10px;vertical-align:super;margin-left:10px;letter-spacing:0}
-.score-caption{color:var(--muted);font-size:12.5px;max-width:460px;line-height:1.75}
-.band{display:flex;gap:3px;margin:16px 0 6px;max-width:460px}
-.band div{flex:1;text-align:center;font:600 10.5px var(--mono);color:var(--dim);padding-top:6px;position:relative}
-.band div:before{content:'';position:absolute;top:0;left:0;right:0;height:6px;border-radius:3px;background:#e9e4d2}
-.band div.on{color:var(--accent-ink)}.band div.on:before{background:var(--accent)}
-.band-note{font-size:11.5px;color:var(--dim);max-width:460px}
-.score-aside{padding:26px 30px;border-left:1px solid var(--line);background:var(--card2);display:flex;flex-direction:column;justify-content:center}
-.score-aside h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px}
-.score-aside .kv{padding:8px 0;font-size:13.5px}
-.score-track{height:5px;background:#efead9;margin-top:14px;border-radius:4px;overflow:hidden}
-.score-track i{display:block;height:100%;background:var(--accent)}
-.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:28px 0 14px}
-.section-heading h2{font-size:18px;font-weight:550}.section-heading p{color:var(--dim);font-size:12px}
-.detail-group{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
-.detail-group>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:16px;padding:18px 22px;font-size:15.5px;font-weight:550;min-height:60px}
-.detail-group>summary::-webkit-details-marker{display:none}
-.detail-group>summary:after{content:'+';margin-left:auto;color:var(--accent-ink);font:22px var(--mono)}
-.detail-group[open]>summary:after{content:'−'}
-.detail-group>summary span{font-size:12px;color:var(--dim);font-weight:400}
-.detail-group .grid{padding:0 14px}
-.detail-group .grid:last-child{margin-bottom:14px}
-.iterations{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
-.iterations td{padding:15px 18px}.iterations th{padding:12px 18px}
-.iterations .iteration-score{color:var(--ink);font:500 21px var(--mono);white-space:nowrap}
-.iterations .iteration-title{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
-.iterations .scroll{max-height:490px}
-.iterations td:first-child{width:56%}
-.gchip{display:inline-block;min-width:23px;text-align:center;font:700 11px var(--mono);border-radius:5px;padding:1px 5px;color:#fff;margin-right:7px;vertical-align:2px}
-.comp-row{display:grid;grid-template-columns:180px 1fr 170px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px dotted var(--line2)}
-.comp-row:last-of-type{border-bottom:0}
-.comp-row .nm{font-weight:600;font-size:13.5px}.comp-row .nm span{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
-.comp-row .bar{height:8px;background:#efead9;border-radius:4px;overflow:hidden;display:block}
-.comp-row .bar i{height:100%;background:var(--accent);border-radius:4px}
-.comp-row .val{text-align:right;font:13px var(--mono)}
-.comp-row .val span{display:block;color:var(--dim);font-size:11px;margin-top:2px}
-@media(max-width:1180px){.g6{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(2,1fr)}
-.g21,.g12,.g3{grid-template-columns:1fr}}
-@media(max-width:720px){.shell{padding:0 14px 40px}
-.g6,.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2,.g21,.g12{grid-template-columns:1fr}
-.prov{grid-template-columns:1fr}.scroll thead th{position:static}
-.topbar .shell{gap:8px;padding-block:8px}.topbar #crumb{display:none}
-.topbar #chips{order:5;flex-basis:100%;flex-wrap:wrap;overflow:visible}
-.pagehead{margin-top:20px}.pagehead h1{font-size:20px}.pagehead .meta{display:none}
-.score-hero{grid-template-columns:1fr}.score-main{padding:22px}.score-value{font-size:60px}
-.score-aside{border-left:0;border-top:1px solid var(--line);padding:20px 22px}
-.detail-group>summary{flex-wrap:wrap;gap:4px;padding:15px 16px}.detail-group>summary span{flex-basis:75%}
-.detail-group .grid{padding:0 8px}
-.section-heading p{display:none}
-.iterations td,.iterations th{padding:12px}.iterations .opt{display:none}
-.comp-row{grid-template-columns:96px 1fr 84px;gap:8px}.comp-row .val span{display:none}
-.stat{padding:13px 14px}.stat .value{font-size:22px}.stat .label{font-size:11px}
-.stat .sub{font-size:11px}.band div{font-size:9px}
-table.compact td.opt,table.compact th.opt{display:none}}
-.dashnav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 4px}
-.dashnav button{font:600 12.5px var(--sans);padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);cursor:pointer}
-.dashnav button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-.mx{display:grid;gap:3px;align-items:stretch}
-.mx .hd{font:600 10px var(--mono);color:var(--muted);text-align:center;align-self:end;padding-bottom:2px}
-.mx .nm{font-size:12px;font-weight:600;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx .cl{height:22px;border-radius:3px;background:#e9e4d8}
-.pick{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
-.pick button{font:600 12px var(--sans);padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted);cursor:pointer}
-.pick button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
-@media print{body{background:#fff}.topbar{border-bottom:1.5px solid #111}.btn{display:none}
-.sheet,.card,.panel,.stat,.score-hero,.iterations,.detail-group{box-shadow:none}
-.score-hero,.panel,.stat{break-inside:avoid}
-details>summary{display:none}.foot{color:#666}}
-</style></head><body><a class="skip" href="#content">Skip to content</a><div class="topbar"><div class="shell"><span class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>AI-PoW</span><span class="crumb" id="crumb"></span><span class="spacer"></span><span class="crumb" id="chips"></span><button class="btn" id="print">Print</button></div></div><main class="shell" id="content"></main><noscript>This page requires JavaScript to render its embedded data. Use the aipow CLI for the JSON form.</noscript><div class="shell"><div class="foot"><span>AI-PoW · ai-pow</span><span>Process record · not a measure of code quality</span></div></div><script id="report-data" type="application/json">{"project":"ai-pow","kind":"index","demo":true,"lifetime":{"events":1798,"prompts":279,"human_tokens":27624,"visible_events":151,"visible_tokens":12540,"model_calls":262,"input_tokens":1362400,"cached_input_tokens":471600,"output_tokens":235800,"reasoning_tokens":68120,"tool_calls":511,"failed_tool_calls":43,"skill_uses":28,"sub_agents":28,"sessions":16,"runs":16,"coverage_gaps":3,"span_ms":128165625,"operations":633,"retained":486,"task_attempts":54,"task_completed":42,"files_changed":50,"priced_calls":262,"unpriced_calls":0,"actual_priced_calls":262,"commits":7,"scored_commits":7,"timed_commits":7,"skills_used":4,"mcp_used":1,"algorithms":["retention-v2"],"reference_usd_known_subtotal":"53.031582","actual_usd_known_subtotal":"29.167390","reference_cost_complete":true,"artifact_operations":633,"artifact_retained":486,"artifact_survival":"0.7678","task_fulfillment":"0.7778","score_total":"434.4"},"history":[{"commit":"7df20f9a3b0a6af0fae914e140eb7c928db86909","title":"Refresh README preview screenshots from the regenerated demo","date":"2026-11-30T01:06:24+08:00","insertions":0,"deletions":0,"diff_files":0,"seq":7,"continues":true,"score":{"algorithm":"retention-v2","value":"62.9","grade":"C","confidence":"0.2939","status":"provisional","cohort":"small","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"1.000000","quality":"0.833333","confidence":"0.333334","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.980000","quality":"0.936364","confidence":"0.318182","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"1.000000","quality":"0.666667","confidence":"0.166666","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":8,"operations":8,"checked_operations":8},"human":{"retained_weight":"3920.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":2,"attempts":2,"declared":2,"basis":"declared-with-committed-evidence"},"scope":{"units":4,"files":0},"limited":false,"gaps":1},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"434.4","span_ms":18793125,"human_tokens":4320,"prompts":40,"visible_tokens":1892,"awc":"2.400004","model_calls":38,"tool_calls":73,"sub_agents":4,"sessions":2,"failed_tool_calls":6,"coverage_gaps":1,"input_tokens":197600,"cached_input_tokens":68400,"output_tokens":34200,"reasoning_tokens":9880,"actual_usd":"1.320006","tasks":2,"operations":8,"retained":8},{"commit":"adc6c67f01c76905bc78ed449eae4a2c12aede84","title":"Add progress tracking to the repository dashboard","date":"2026-11-30T01:04:06+08:00","insertions":77,"deletions":15,"diff_files":12,"seq":6,"continues":true,"score":{"algorithm":"retention-v2","value":"73.9","grade":"B","confidence":"0.6620","status":"established","cohort":"medium","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.869565","quality":"0.814815","confidence":"0.851852","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.890000","quality":"0.854545","confidence":"0.636364","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"1.000000","quality":"0.666667","confidence":"0.333333","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":20,"operations":23,"checked_operations":23},"human":{"retained_weight":"3560.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":2,"attempts":2,"declared":2,"basis":"declared-with-committed-evidence"},"scope":{"units":12,"files":12},"limited":false,"gaps":0},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"371.5","span_ms":5238750,"human_tokens":4200,"prompts":40,"visible_tokens":1870,"awc":"3.999994","model_calls":38,"tool_calls":73,"sub_agents":4,"sessions":1,"failed_tool_calls":5,"coverage_gaps":0,"input_tokens":197600,"cached_input_tokens":68400,"output_tokens":34200,"reasoning_tokens":9880,"actual_usd":"2.200010","tasks":2,"operations":23,"retained":20},{"commit":"62c56f243f3be1f4c9d93911ca95a2a13a1c38bd","title":"Redesign both report pages: light paper system, verdict anchors, visible core rates","date":"2026-10-22T20:30:55+08:00","insertions":3164,"deletions":2413,"diff_files":18,"seq":5,"continues":true,"score":{"algorithm":"retention-v2","value":"79.7","grade":"B","confidence":"0.8290","status":"established","cohort":"extensive","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.850000","quality":"0.846535","confidence":"0.990099","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.850000","quality":"0.818182","confidence":"0.636364","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"0.848485","quality":"0.810811","confidence":"0.891892","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":340,"operations":400,"checked_operations":400},"human":{"retained_weight":"3400.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":28,"attempts":33,"declared":33,"basis":"declared-with-committed-evidence"},"scope":{"units":200,"files":18},"limited":false,"gaps":0},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"297.6","span_ms":14400000,"human_tokens":4080,"prompts":40,"visible_tokens":1848,"awc":"5.000002","model_calls":38,"tool_calls":73,"sub_agents":4,"sessions":2,"failed_tool_calls":6,"coverage_gaps":0,"input_tokens":197600,"cached_input_tokens":68400,"output_tokens":34200,"reasoning_tokens":9880,"actual_usd":"2.749984","tasks":33,"operations":400,"retained":340},{"commit":"56d5a358991bbf307d5de0cc865ffcd8cfe23a05","title":"Remove the Result axis: drop the open-code-review (ocr) integration","date":"2026-10-22T20:13:26+08:00","insertions":5,"deletions":238,"diff_files":3,"seq":4,"continues":true,"score":{"algorithm":"retention-v2","value":"60.6","grade":"C","confidence":"0.3703","status":"provisional","cohort":"medium","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.766667","quality":"0.750000","confidence":"0.468750","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.760000","quality":"0.736364","confidence":"0.318182","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"0.800000","quality":"0.666667","confidence":"0.277778","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":46,"operations":60,"checked_operations":60},"human":{"retained_weight":"3040.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":4,"attempts":5,"declared":5,"basis":"declared-with-committed-evidence"},"scope":{"units":30,"files":3},"limited":false,"gaps":1},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"217.9","span_ms":11565000,"human_tokens":3960,"prompts":40,"visible_tokens":1826,"awc":"7.000018","model_calls":38,"tool_calls":73,"sub_agents":4,"sessions":2,"failed_tool_calls":6,"coverage_gaps":1,"input_tokens":197600,"cached_input_tokens":68400,"output_tokens":34200,"reasoning_tokens":9880,"actual_usd":"3.850008","tasks":5,"operations":60,"retained":46},{"commit":"9907b953217e0992771bbcfa12b1c860544733ed","title":"Sync proof-of-work protocol and CLI tests","date":"2026-10-10T13:57:51+00:00","insertions":75,"deletions":4,"diff_files":3,"seq":3,"continues":true,"score":{"algorithm":"retention-v2","value":"52.1","grade":"C","confidence":"0.6516","status":"established","cohort":"medium","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.526316","quality":"0.521739","confidence":"0.826087","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.540000","quality":"0.536364","confidence":"0.636364","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"0.500000","quality":"0.500000","confidence":"0.333333","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":10,"operations":19,"checked_operations":19},"human":{"retained_weight":"2160.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":1,"attempts":2,"declared":2,"basis":"declared-with-committed-evidence"},"scope":{"units":9,"files":3},"limited":false,"gaps":0},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"157.3","span_ms":25241250,"human_tokens":3744,"prompts":39,"visible_tokens":1722,"awc":"11.368404","model_calls":36,"tool_calls":73,"sub_agents":4,"sessions":3,"failed_tool_calls":6,"coverage_gaps":0,"input_tokens":187200,"cached_input_tokens":64800,"output_tokens":32400,"reasoning_tokens":9360,"actual_usd":"6.252624","tasks":2,"operations":19,"retained":10},{"commit":"65674ea913859988debfa7bccfa8b405b52c481f","title":"Add the Result axis: score commits from external review evidence (ocr)","date":"2026-09-16T00:44:18+00:00","insertions":238,"deletions":5,"diff_files":3,"seq":2,"continues":true,"score":{"algorithm":"retention-v2","value":"59.3","grade":"C","confidence":"0.7407","status":"established","cohort":"medium","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.616667","quality":"0.609375","confidence":"0.937500","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.620000","quality":"0.609091","confidence":"0.636364","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"0.600000","quality":"0.555556","confidence":"0.555556","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":37,"operations":60,"checked_operations":60},"human":{"retained_weight":"2480.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":3,"attempts":5,"declared":5,"basis":"declared-with-committed-evidence"},"scope":{"units":30,"files":3},"limited":false,"gaps":0},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"105.2","span_ms":20160000,"human_tokens":3720,"prompts":40,"visible_tokens":1782,"awc":"10.000004","model_calls":38,"tool_calls":73,"sub_agents":4,"sessions":2,"failed_tool_calls":6,"coverage_gaps":0,"input_tokens":197600,"cached_input_tokens":68400,"output_tokens":34200,"reasoning_tokens":9880,"actual_usd":"5.500006","tasks":5,"operations":60,"retained":37},{"commit":"d93db3b8ec8c3263302d0341072402e6525e173a","title":"Use English report text and refresh both README previews","date":"2026-09-12T17:15:20+00:00","insertions":128,"deletions":124,"diff_files":11,"seq":1,"continues":true,"score":{"algorithm":"retention-v2","value":"45.9","grade":"D","confidence":"0.3709","status":"provisional","cohort":"medium","components":{"artifact":{"label":"Artifact survival","weight":"0.40","ratio":"0.396825","quality":"0.402985","confidence":"0.470149","effective_weight":"0.400000"},"human":{"label":"Input retention","weight":"0.40","ratio":"0.400000","quality":"0.409091","confidence":"0.318182","effective_weight":"0.400000"},"task":{"label":"Task fulfillment","weight":"0.20","ratio":"0.400000","quality":"0.444444","confidence":"0.277778","effective_weight":"0.200000"}},"evidence":{"artifact":{"retained":25,"operations":63,"checked_operations":63},"human":{"retained_weight":"1600.0","observed_weight":4000,"linked_prompts":40,"prompts":40,"attribution":"temporal-proxy"},"task":{"completed":2,"attempts":5,"declared":5,"basis":"declared-with-committed-evidence"},"scope":{"units":31,"files":11},"limited":false,"gaps":1},"dimensions":{"scored":["artifact","human","task"],"unscored":[]},"meaning":"process-retention-score","quality_verified":false},"total":"45.9","span_ms":32767500,"human_tokens":3600,"prompts":40,"visible_tokens":1600,"awc":"13.263156","model_calls":36,"tool_calls":73,"sub_agents":4,"sessions":4,"failed_tool_calls":8,"coverage_gaps":1,"input_tokens":187200,"cached_input_tokens":64800,"output_tokens":32400,"reasoning_tokens":9360,"actual_usd":"7.294752","tasks":5,"operations":63,"retained":25}],"iteration":{"algorithm":"commit-sum-v1","value":"434.4","previous":"371.5","delta":"62.9","rated_commits":7,"starting_rating":0},"commits_in_history":7,"chain_verified":true,"chain_length":7,"statistics":{"count":6,"average":61.9,"delta":-11.0,"peer_count":0,"peer_average":null,"percentile":null,"same_grade":3},"span":{"first":{"commit":"d93db3b8ec8c3263302d0341072402e6525e173a","date":"2026-09-12T17:15:20+00:00"},"last":{"commit":"7df20f9a3b0a6af0fae914e140eb7c928db86909","date":"2026-11-30T01:06:24+08:00"}},"links":{"commit":"reports/"}}</script><script>
-const data=JSON.parse(document.getElementById('report-data').textContent);
-const $=s=>document.querySelector(s);
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const NA='—';
-const isNum=x=>x!==null&&x!==undefined&&!Number.isNaN(Number(x));
-const n=(x,d)=>!isNum(x)?NA:Number(x).toLocaleString('en-US',{maximumFractionDigits:d===undefined?1:d});
-const short=x=>!isNum(x)?NA:Math.abs(x)>=1e6?(x/1e6).toFixed(2)+'M':Math.abs(x)>=1e3?(x/1e3).toFixed(1)+'k':n(x,0);
-const pct=(x,d)=>!isNum(x)?NA:(Number(x)*100).toFixed(d===undefined?1:d)+'%';
-const usd=x=>!isNum(x)?NA:'$'+Number(x).toFixed(2);
-const rate=(a,b,d)=>!isNum(a)||!b?null:a/b;
-const dur=ms=>{if(!isNum(ms))return NA;const s=Math.round(ms/1000);if(s<90)return s+'s';
-  const m=Math.round(s/60);if(m<90)return m+'m';const h=Math.floor(m/60);
-  if(h<48)return h+'h'+String(m%60).padStart(2,'0');return Math.floor(h/24)+'d'+(h%24)+'h'};
-const stamp=x=>new Date(x).toISOString().replace('T',' ').slice(0,16)+'Z';
-const dayOf=x=>new Date(x).toISOString().slice(0,10);
-const hhmm=x=>new Date(x).toISOString().slice(11,19)+'Z';
-const chip=(text,kind)=>`<span class="chip${kind?' '+kind:''}">${esc(text)}</span>`;
-const kv=(k,v,cls)=>`<div class="kv${isNum(v)||typeof v==='string'?'':' none'}${cls?' '+cls:''}"><span>${esc(k)}</span><b>${v===null||v===undefined?NA:esc(v)}</b></div>`;
-const kvx=(k,html,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${esc(k)}</span><b>${html}</b></div>`;
-const panel=(title,unit,body,cls)=>`<section class="panel${cls?' '+cls:''}"><header><h3>${esc(title)}</h3><span class="unit">${esc(unit||'')}</span></header><div class="body${cls&&cls.includes('flush')?' flush':''}">${body}</div></section>`;
-const stat=(label,value,unit,sub,extra,sparkId)=>`<div class="stat"><span class="label"><span>${esc(label)}</span>${extra||''}</span>
-  <span class="value num">${esc(value)}${unit?`<em>${esc(unit)}</em>`:''}</span><span class="sub">${esc(sub||'')}</span>${sparkId?`<div class="spark" id="${esc(sparkId)}"></div>`:''}</div>`;
-const disclosure=(title,subtitle,nodes)=>{
-  const el=document.createElement('details');el.className='detail-group';
-  el.innerHTML=`<summary>${esc(title)}<span>${esc(subtitle)}</span></summary>`;
-  nodes.forEach(node=>el.append(node));return el;
-};
-function scoreLayout(hero,groups,featured,lead){
-  const content=$('#content'),head=content.querySelector('.pagehead');
-  content.replaceChildren(head);
-  content.insertAdjacentHTML('beforeend',hero);
-  (lead||[]).forEach(node=>content.append(node));
-  if(featured)content.insertAdjacentHTML('beforeend',featured);
-  content.insertAdjacentHTML('beforeend','<div class="section-heading"><h2>Data & evidence</h2><p>Expand a section to explore the full record</p></div>');
-  groups.forEach(([title,subtitle,nodes])=>content.append(disclosure(title,subtitle,nodes)));
-  if(data.demo)$('#chips').insertAdjacentHTML('afterbegin',chip('Demo data','warn'));
-}
-const GRADES=[['E','<35','#b23a2a'],['D','35','#bd6a1e'],['C','50','#a86f08'],['B','65','#7a9a2e'],['A','80','#4d6b1c'],['S','90+','#357a2b']];
-const gradeColor=g=>(GRADES.find(([x])=>x===g)||[])[2]||'#68705f';
-const gradeBand=grade=>`<div class="band">${GRADES.map(([g,t])=>`<div class="${g===grade?'on':''}">${g} · ${t}</div>`).join('')}</div><p class="band-note">Grade bands: S ≥ 90 · A ≥ 80 · B ≥ 65 · C ≥ 50 · D ≥ 35 · E &lt; 35. A score of 50 means uncertain, not average: it is where missing evidence lands.</p>`;
-const scoreHero=(label,value,unit,caption,aside,grade)=>`<section class="score-hero" aria-label="${esc(label)}"><div class="score-main"><p class="eyebrow">AI-POW / SCORE REPORT</p><h2 class="score-label">${esc(label)}</h2><strong class="score-value">${n(value,1)}${grade?`<span class="grade" style="background:${gradeColor(grade)}">${esc(grade)}</span>`:''}${unit?`<small>${esc(unit)}</small>`:''}</strong>${grade?gradeBand(grade):''}<p class="score-caption">${esc(caption)}</p></div><div class="score-aside">${aside}</div></section>`;
-const diffKv=(label,value,reference,unit)=>{
-  if(!isNum(value)||!isNum(reference))return kv(label,NA);
-  const d=Number(value)-Number(reference),cls=Math.abs(d)<1e-9?'':(d>0?'good':'bad');
-  return kvx(label,`<span class="${cls}">${d>0?'+':''}${n(d,1)}${unit||''}</span>`);
-};
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
-function vsBase(value,reference){
-  if(!isNum(value)||!isNum(reference)||!Number(reference))return '';
-  const r=Number(value)/Number(reference);
-  if(r>=.9&&r<=1.1)return '<span class="delta">≈ baseline</span>';
-  const text=r>1?r.toFixed(1)+'× base':Math.round((1-r)*100)+'% below';
-  return `<span class="delta ${r>1?'up':'down'}">${text}</span>`;
-}
-const track=(value,scale)=>`<span class="bar"><span class="track"><i style="width:${Math.max(0,Math.min(100,Math.round((value||0)*100/(scale||1))))}%"></i></span></span>`;
-function spark(values,host,color){
-  const w=host.clientWidth||180,h=26,pad=2;
-  const clean=values.map(v=>isNum(v)?Number(v):null),known=clean.filter(v=>v!==null);
-  if(known.length<2)return host.innerHTML='';
-  const hi=Math.max(...known),lo=Math.min(...known),range=(hi-lo)||1;
-  const x=i=>pad+(w-2*pad)*i/Math.max(1,clean.length-1),y=v=>h-pad-(h-2*pad)*(v-lo)/range;
-  let d='';clean.forEach((v,i)=>{if(v===null)return;d+=(d?' L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)});
-  const last=clean.reduce((a,v,i)=>v===null?a:i,-1);
-  host.innerHTML=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${color||'#4d6b1c'}" stroke-width="1.5" opacity=".9"/>`
-    +(last>=0?`<circle cx="${x(last).toFixed(1)}" cy="${y(clean[last]).toFixed(1)}" r="2.2" fill="${color||'#4d6b1c'}"/>`:'')+'</svg>';
-}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
 
-const lt=data.lifetime,total=data.iteration,rows=data.history,stats=data.statistics||{};
-const series=[...rows].reverse();
-document.title=data.project+' · AI-PoW history';
-if(data.demo)document.querySelector('#chips').insertAdjacentHTML('afterbegin',chip('demo data','warn'));
-const days=data.span.first&&data.span.last?Math.max(1,Math.round((new Date(data.span.last.date)-new Date(data.span.first.date))/86400000)):null;
-const perEdit=f=>series.map(p=>p.retained?f(p)/p.retained:null);
-const ratesHuman=perEdit(p=>p.human_tokens||0),ratesCost=perEdit(p=>Number(p.awc||0)),ratesTools=perEdit(p=>p.tool_calls||0);
-const survival=series.map(p=>p.operations?p.retained/p.operations:null);
-const durations=series.map(p=>isNum(p.span_ms)?p.span_ms/3600000:null);
-const cacheShare=series.map(p=>p.input_tokens?p.cached_input_tokens/p.input_tokens:null);
-const failShare=series.map(p=>p.tool_calls?p.failed_tool_calls/p.tool_calls:null);
-const scoreSeries=series.map(p=>p.score?Number(p.score.value):null);
-const netSeries=[];{let cum=0,seen=false;for(const p of series){if(isNum(p.insertions)&&isNum(p.deletions)){cum+=p.insertions-p.deletions;seen=true;netSeries.push(cum)}else netSeries.push(seen?cum:null)}}
-const churnSeries=series.map(p=>isNum(p.insertions)&&isNum(p.deletions)?p.insertions+p.deletions:null);
-const totIns=series.reduce((t,p)=>t+(isNum(p.insertions)?p.insertions:0),0);
-const totDel=series.reduce((t,p)=>t+(isNum(p.deletions)?p.deletions:0),0);
-const lastOf=values=>{for(let i=values.length-1;i>=0;i--)if(isNum(values[i]))return values[i];return null};
-const prevOf=values=>{let found=0;for(let i=values.length-1;i>=0;i--)if(isNum(values[i])&&++found===2)return values[i];return null};
-function delta(values,invert){
-  const now=lastOf(values),before=prevOf(values);
-  if(!isNum(now)||!isNum(before)||!before)return '';
-  const change=(now-before)/Math.abs(before);
-  if(Math.abs(change)<.005)return '<span class="delta">flat</span>';
-  return `<span class="delta ${change>0?'up':'down'}">${(Math.abs(change)*100).toFixed(0)}% vs prev</span>`;
+/* Top bar */
+.topbar{border-bottom:1px solid var(--line);background:var(--bg)}
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;flex-wrap:wrap;padding:10px 0}
+.brand-group{display:flex;align-items:center;gap:14px;min-width:0}
+.mark{display:inline-flex;align-items:flex-end;gap:3px;transform:skew(-14deg);flex-shrink:0}
+.mark i{display:block;width:5px;height:16px;background:var(--accent);border-radius:1px}
+.mark i:last-child{height:10px;background:var(--ink)}
+.project-title{font:650 17px/1.2 var(--sans);letter-spacing:-0.015em;color:var(--ink)}
+.project-select-wrap{position:relative;display:inline-flex;align-items:center}
+.project-select{appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 28px 5px 10px;font:650 16px/1.2 var(--sans);letter-spacing:-0.015em;color:var(--ink);cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.project-select:hover{background:var(--surface-tint);border-color:var(--line-strong)}
+.project-select-wrap svg{position:absolute;right:8px;pointer-events:none;color:var(--muted)}
+.meta-dot{width:3px;height:3px;border-radius:50%;background:var(--line-strong);flex-shrink:0}
+.repo-count{font-size:13px;color:var(--muted);white-space:nowrap}
+
+.status-bar{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--subtle)}
+.live-pill{display:inline-flex;align-items:center;gap:7px;color:var(--muted)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--exp);position:relative;flex-shrink:0}
+.live-dot.err{background:var(--rew)}
+.icon-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--muted);font-size:12px;transition:border-color .15s ease,color .15s ease}
+.icon-btn:hover{border-color:var(--line-strong);color:var(--ink)}
+.icon-btn[disabled]{opacity:.55;cursor:wait}
+.demo-tag{font-size:11.5px;color:var(--muted);border:1px solid var(--line-strong);border-radius:99px;padding:2px 9px}
+
+/* Hero band: 2 primary metrics separated by a crisp architectural rule */
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:0;padding:44px 0 42px;border-bottom:1px solid var(--line)}
+.hero-tokens{padding-right:40px;position:relative}
+.hero-maint{padding-left:40px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between}
+.metric-heading{font:500 13.5px/1.3 var(--sans);color:var(--muted);margin-bottom:14px;text-wrap:balance}
+
+/* Token trigger & hover donut popover */
+.token-trigger-wrap{position:relative;display:inline-block;max-width:100%}
+.token-trigger{display:inline-flex;align-items:baseline;gap:12px;text-align:left;padding:4px 8px 6px 0;border-radius:10px;transition:color .18s var(--ease);position:relative}
+.token-trigger:hover .token-figure,.token-trigger[aria-expanded="true"] .token-figure{color:var(--accent)}
+.token-figure{font:600 clamp(44px,6vw,72px)/1.02 var(--mono);letter-spacing:-0.03em;color:var(--ink);transition:color .18s var(--ease)}
+.token-unit{font:500 18px/1 var(--sans);color:var(--muted);letter-spacing:-0.01em}
+.pie-cue{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);color:var(--muted);align-self:center;margin-left:2px;transition:border-color .18s ease,color .18s ease,background .18s ease}
+.token-trigger:hover .pie-cue,.token-trigger[aria-expanded="true"] .pie-cue{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.token-sub{margin-top:10px;font-size:13px;color:var(--subtle);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.token-exact{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.hover-hint{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;text-decoration-color:var(--line-strong)}
+
+/* Popover with invisible hover bridge */
+.pie-popover{position:absolute;top:calc(100% + 4px);left:0;z-index:40;padding-top:10px;opacity:0;visibility:hidden;transform:translateY(6px) scale(0.985);transform-origin:top left;transition:opacity .22s var(--ease),transform .24s var(--ease),visibility .22s;pointer-events:none}
+.token-trigger-wrap.open .pie-popover{opacity:1;visibility:visible;transform:translateY(0) scale(1);pointer-events:auto}
+.pie-card{width:min(440px,calc(100vw - 36px));background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px 20px;box-shadow:0 20px 44px -10px rgba(22,24,20,0.14),0 4px 12px -2px rgba(22,24,20,0.06)}
+.pie-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.pie-title{font:600 13px/1.2 var(--sans);color:var(--ink)}
+.seg-tabs{display:inline-flex;background:var(--surface-tint);border-radius:8px;padding:2px;gap:2px}
+.seg-tab{font:500 11.5px/1 var(--sans);color:var(--muted);padding:6px 10px;border-radius:6px;transition:background .15s ease,color .15s ease}
+.seg-tab.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(22,24,20,0.08)}
+.pie-body{display:grid;grid-template-columns:138px minmax(0,1fr);gap:20px;align-items:center}
+.donut-box{position:relative;width:138px;height:138px;flex-shrink:0}
+.donut-box svg{width:138px;height:138px;display:block}
+.donut-slice{cursor:pointer;transition:opacity .15s ease,stroke-width .18s var(--ease)}
+.donut-slice.dim{opacity:.35}
+.donut-slice.hot{stroke-width:21}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:18px}
+.donut-center b{font:600 16px/1.15 var(--mono);color:var(--ink);letter-spacing:-0.02em}
+.donut-center span{font-size:11px;color:var(--subtle);margin-top:2px;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pie-legend{list-style:none;padding:0;display:flex;flex-direction:column;gap:7px;min-width:0}
+.pie-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:8px;font-size:12.5px;padding:3px 6px;margin:0 -6px;border-radius:6px;cursor:default;transition:background .14s ease}
+.pie-legend li.hot,.pie-legend li:hover{background:var(--surface-tint)}
+.pie-swatch{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.pie-name{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pie-share{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.pie-val{font-family:var(--mono);font-size:11.5px;color:var(--subtle);text-align:right;min-width:44px}
+.pie-empty{font-size:13px;color:var(--subtle);line-height:1.6;padding:6px 0}
+
+/* Maintenance metric */
+.maint-figure{font:600 clamp(34px,4.2vw,48px)/1.08 var(--mono);letter-spacing:-0.025em;color:var(--ink);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.maint-unit{font:500 16px/1 var(--sans);color:var(--muted)}
+.maint-human{margin-top:8px;font:500 15px/1.3 var(--sans);color:var(--muted)}
+.maint-range{margin-top:12px;font-size:12.5px;color:var(--subtle);font-family:var(--mono)}
+
+/* Repos section */
+.repos-section{padding:36px 0 56px}
+.repos-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.repos-title-group{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.repos-head h2{font:600 18px/1.25 var(--sans);letter-spacing:-0.015em;color:var(--ink)}
+.repos-summary{font-size:13px;color:var(--muted)}
+.sort-group{display:inline-flex;align-items:center;gap:4px}
+.sort-label{font-size:12px;color:var(--subtle);margin-right:4px}
+.sort-btn{font-size:12px;color:var(--muted);padding:4px 9px;border-radius:6px;transition:background .15s ease,color .15s ease}
+.sort-btn:hover{background:var(--surface-tint);color:var(--ink)}
+.sort-btn.active{background:var(--ink);color:#fff}
+
+.legend-strip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:16px}
+.legend-item{display:inline-flex;align-items:center;gap:6px}
+.legend-item i{display:inline-block;width:9px;height:9px;border-radius:2px}
+
+/* Architectural table */
+.repo-list{border-top:1px solid var(--line-strong)}
+.repo-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(140px,0.75fr) minmax(240px,1.3fr);gap:20px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:500;color:var(--subtle)}
+.repo-cols .col-code{text-align:right}
+.repo-row-wrap{border-bottom:1px solid var(--line)}
+.repo-row{width:100%;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(140px,0.75fr) minmax(240px,1.3fr);gap:20px;align-items:center;padding:18px 12px;text-align:left;transition:background .15s ease}
+.repo-row:hover{background:var(--surface-tint)}
+.repo-row[aria-expanded="true"]{background:var(--surface-tint)}
+
+.repo-name-line{display:flex;align-items:center;gap:8px;min-width:0}
+.repo-chevron{color:var(--subtle);transition:transform .2s var(--ease);flex-shrink:0}
+.repo-row[aria-expanded="true"] .repo-chevron{transform:rotate(90deg);color:var(--ink)}
+.repo-name{font:600 15px/1.3 var(--sans);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repo-meta{margin-top:4px;padding-left:20px;font-size:12px;color:var(--subtle);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.code-col{text-align:right}
+.code-loc{font:600 15px/1.3 var(--mono);color:var(--ink)}
+.code-loc small{font:400 12px var(--sans);color:var(--muted);margin-left:3px}
+.code-churn{margin-top:4px;font:400 12px/1.3 var(--mono);color:var(--subtle)}
+
+.eff-col{min-width:0}
+.eff-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:7px}
+.eff-pct{font:600 15px/1 var(--mono);color:var(--ink)}
+.eff-parts{font-size:11.5px;color:var(--subtle);white-space:nowrap}
+.eff-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--line);gap:1px}
+.eff-seg{height:100%;transition:width .35s var(--ease)}
+.eff-seg.exp{background:var(--exp)}
+.eff-seg.evo{background:var(--evo)}
+.eff-seg.rew{background:var(--rew)}
+
+/* Inline detail drawer (no modal, no separate page, zero source paths) */
+.repo-drawer{display:none;padding:0 16px 20px 32px;background:var(--surface-tint)}
+.repo-drawer.open{display:block}
+.drawer-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding-top:14px;border-top:1px dashed var(--line-strong)}
+.drawer-block h3{font:600 12px/1.3 var(--sans);color:var(--muted);margin-bottom:10px}
+.kv-list{display:flex;flex-direction:column;gap:6px}
+.kv-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12.5px;color:var(--muted)}
+.kv-row b{font:500 12.5px var(--mono);color:var(--ink)}
+.kv-row b.rew-ink{color:var(--rew)}
+.kv-row b.exp-ink{color:var(--exp)}
+.mini-stack{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);gap:1px;margin-bottom:10px}
+.mini-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.mini-legend span{display:inline-flex;align-items:center;gap:5px}
+.mini-legend i{width:7px;height:7px;border-radius:2px;display:inline-block}
+.drawer-note{margin-top:10px;font-size:11.5px;color:var(--subtle);line-height:1.5}
+
+.empty-state{padding:48px 0;text-align:center;color:var(--muted);font-size:14px}
+.empty-state p{margin-top:6px;font-size:12.5px;color:var(--subtle)}
+
+/* Footer */
+.foot{border-top:1px solid var(--line);padding:18px 0 36px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--subtle)}
+
+@media(max-width:860px){
+  .wrap{padding:0 18px}
+  .hero{grid-template-columns:1fr;padding:30px 0 28px;gap:28px}
+  .hero-tokens{padding-right:0}
+  .hero-maint{padding-left:0;padding-top:24px;border-left:0;border-top:1px solid var(--line)}
+  .repo-cols{display:none}
+  .repo-row{grid-template-columns:1fr;gap:12px;padding:16px 2px}
+  .code-col{text-align:left;padding-left:20px;display:flex;align-items:baseline;gap:12px}
+  .code-churn{margin-top:0}
+  .eff-col{padding-left:20px}
+  .drawer-grid{grid-template-columns:1fr;gap:18px}
+  .repo-drawer{padding-left:20px}
 }
-const keptTotal=lt.artifact_retained,opsTotal=lt.artifact_operations;
-const perOperation=opsTotal?lt.human_tokens/opsTotal:null;
-const awcPerEdit=opsTotal&&isNum(lt.reference_usd_known_subtotal)?Number(lt.reference_usd_known_subtotal)/opsTotal:null;
-const rework=isNum(lt.artifact_survival)?1-Number(lt.artifact_survival):null;
-const level=(value,high,low)=>!isNum(value)?['medium','—']:value>=high?['high','HIGH']:value<=low?['low','LOW']:['medium','MEDIUM'];
-const hu=level(perOperation,40,15),ma=level(awcPerEdit,.05,.02),rw=level(rework,.4,.2);
-const pattern=hu[0]==='high'&&ma[0]==='low'?'Human-guided / low-cost AI':hu[0]==='low'&&ma[0]==='high'?'Autonomous / high-compute'
-  :hu[1]==='—'||ma[1]==='—'?'Not enough recorded history':'Balanced';
-
-$('#crumb').innerHTML=`<b>${esc(data.project)}</b> / repository history`;
-$('#chips').innerHTML=[chip(data.chain_verified?'chain verified':'chain unverified',data.chain_verified?'ok dot':'warn dot'),
-  chip('Current version')].join('');
-
-$('#content').innerHTML=`
-<div class="pagehead"><div><h1>${esc(data.project)} <span style="color:var(--dim);font-weight:400">/ Current version</span></h1>
-  <p class="sub">${rows.length?'Latest commit '+esc(rows[0].commit.slice(0,7))+' · '+esc(dayOf(rows[0].date)):'No recorded iterations yet'}</p></div>
-  <div class="meta">${chip(n(lt.sessions,0)+' sessions')}${chip(n(lt.model_calls,0)+' model calls')}${chip(short(lt.artifact_operations)+' edits')}</div>
-</div>
-<div class="grid g4">
-  ${stat('Human steering',n(lastOf(ratesHuman),1),'tok/edit','pooled '+n(perOperation,1)+' · '+short(lt.human_tokens)+' tokens',delta(ratesHuman))}
-  ${stat('Unit cost',isNum(lastOf(ratesCost))?lastOf(ratesCost).toFixed(4):NA,'AWC/edit','pooled '+(isNum(awcPerEdit)?awcPerEdit.toFixed(4):NA)+' · '+(lt.priced_calls?Number(lt.reference_usd_known_subtotal).toFixed(2)+' AWC':NA),delta(ratesCost))}
-  ${stat('Retention',pct(lastOf(survival),1),'survived','pooled '+pct(lt.artifact_survival,1)+' · rework '+pct(rework,1),delta(survival))}
-  ${stat('Autonomy',n(lastOf(ratesTools),2),'calls/edit','pooled '+n(rate(lt.tool_calls,opsTotal),2)+' · '+short(lt.tool_calls)+' calls',delta(ratesTools))}
-</div>
-<div class="grid g4">
-  ${stat('Duration',dur(lastOf(durations)*3600000),'per commit','total '+dur(lt.span_ms),delta(durations))}
-  ${stat('Cache reads',pct(lastOf(cacheShare),0),'of input','pooled '+(isNum(lt.cached_input_tokens)&&lt.input_tokens?pct(lt.cached_input_tokens/lt.input_tokens,0):NA),delta(cacheShare))}
-  ${stat('Failed tools',pct(lastOf(failShare),1),'of calls','total '+n(lt.failed_tool_calls,0)+' failures',delta(failShare))}
-  ${stat('Paid',lt.actual_priced_calls?usd(lt.actual_usd_known_subtotal):NA,'actual','reference '+(lt.priced_calls?Number(lt.reference_usd_known_subtotal).toFixed(2)+' AWC':NA))}
-</div>
-<div class="grid">
-  ${panel('Commit scores','one point per recorded commit · grey line is the history average','<div id="chart-scores"></div>')}
-</div>
-<div class="grid g2">
-  ${panel('Human tokens per surviving edit','oldest → newest','<div id="chart-effort"></div>')}
-  ${panel('AWC per surviving edit','oldest → newest','<div id="chart-cost"></div>')}
-</div>
-<div class="grid g2">
-  ${panel('Retention and rework','share of observed edits','<div id="chart-retention"></div><div class="legend"><span><i style="background:#4d6b1c"></i>survived</span><span><i style="background:#c2691e"></i>reworked</span></div>')}
-  ${panel('Surviving edits per commit','volume','<div id="chart-volume"></div>')}
-</div>
-<div class="grid">
-  ${panel('Development style','descriptive, not a score',
-    `<div class="pattern"><b>${esc(pattern)}</b><span class="hint">Derived from the pooled ratios below.</span></div>
-     <div style="margin-top:10px">
-     <div class="lvl"><span>Human input</span><span class="tag ${hu[0]}">${hu[1]}</span><span class="why">${isNum(perOperation)?n(perOperation,1)+' prompt tokens per semantic edit · high ≥ 40, low ≤ 15':'not recorded'}</span></div>
-     <div class="lvl"><span>Machine compute</span><span class="tag ${ma[0]}">${ma[1]}</span><span class="why">${isNum(awcPerEdit)?awcPerEdit.toFixed(4)+' AWC per semantic edit · high ≥ 0.05, low ≤ 0.02':'not recorded'}</span></div>
-     <div class="lvl"><span>Rework</span><span class="tag ${rw[0]}">${rw[1]}</span><span class="why">${isNum(rework)?pct(rework,0)+' of observed edits did not survive · high ≥ 40%, low ≤ 20%':'not recorded'}</span></div>
-     </div>`)}
-</div>
-<div class="grid">
-  ${panel('Commits','newest first · open one for its proof',
-    `<div class="scroll"><table class="compact"><thead><tr><th>Date</th><th>Commit</th><th>Subject</th>
-      <th class="r opt">Duration</th><th class="r opt">AWC</th><th class="r">Edits</th><th class="r">Survival</th><th class="r opt">Score</th></tr></thead><tbody>`
-    +rows.map(p=>{const sv=p.operations?p.retained/p.operations:null;
-      return `<tr><td>${esc(dayOf(p.date))}</td>
-        <td><a href="${esc((data.links&&data.links.commit)||'reports/')}${esc(p.commit)}.html">${esc(p.commit.slice(0,7))}</a></td>
-        <td class="key">${esc(p.title)}</td><td class="r opt">${dur(p.span_ms)}</td>
-        <td class="r opt num">${isNum(p.awc)?Number(p.awc).toFixed(2):NA}</td><td class="r num">${n(p.retained,0)}</td>
-        <td class="r"><span class="bar"><span class="track"><i style="width:${Math.round((sv||0)*100)}%"></i></span><span class="num">${pct(sv,0)}</span></span></td>
-        <td class="r opt num">${p.score?esc(p.score.value):NA}</td></tr>`}).join('')
-    +'</tbody></table></div>','flush')}
-</div>
-<div class="grid g3">
-  ${panel('Pooled machine','totals',[kv('Reference compute',lt.priced_calls?Number(lt.reference_usd_known_subtotal).toFixed(2)+' AWC':null),
-    kv('Actually paid',lt.actual_priced_calls?usd(lt.actual_usd_known_subtotal):null),
-    kv('Model tokens',short(isNum(lt.input_tokens)&&isNum(lt.output_tokens)?lt.input_tokens+lt.output_tokens:null)),
-    kv('Reasoning tokens',short(lt.reasoning_tokens)),kv('Model calls',n(lt.model_calls,0))].join(''))}
-  ${panel('Pooled agent','totals',[kv('Tool calls',n(lt.tool_calls,0)),kv('Failed results',n(lt.failed_tool_calls,0)),
-    kv('Sub-agents',n(lt.sub_agents,0)),kv('Skills / MCP',n(lt.skills_used,0)+' / '+n(lt.mcp_used,0)),
-    kv('Wrapped runs',n(lt.runs,0)),kv('Coverage gaps',n(lt.coverage_gaps,0))].join(''))}
-  ${panel('Pooled artifact','totals',[kv('Semantic edits',n(lt.artifact_operations,0)),kv('Surviving',n(lt.artifact_retained,0)),
-    kv('Survival',pct(lt.artifact_survival,1)),kv('Rework',pct(rework,1)),
-    kv('Task fulfillment',lt.task_attempts?pct(lt.task_fulfillment,1):null),
-    kv('Commits scored',n(lt.scored_commits,0)+' / '+n(lt.commits,0))].join(''))}
-</div>
-<div class="grid">
-  ${panel('Code progress','cumulative net lines · recorded commits only · derived from git',
-    '<div id="chart-progress"></div>'
-    +'<div style="margin-top:10px">'+kv('Net lines (recorded commits)',isNum(lastOf(netSeries))?short(lastOf(netSeries)):null)
-    +kv('Insertions',short(totIns))+kv('Deletions',short(totDel))+kv('Lines changed',short(totIns+totDel))+'</div>')}
-</div>
-<div class="grid g2">
-  ${panel('Lines changed per commit','insertions + deletions · oldest → newest','<div id="chart-changes"></div>')}
-  ${panel('Prompts per commit','human messages · oldest → newest','<div id="chart-prompts"></div>')}
-</div>
-${total?`<div class="grid">
-  ${panel('Cumulative score','derived · '+total.algorithm,
-    `<div class="big-total"><b class="num">${n(total.value,1)}</b>
-      <span class="hint">${n(total.previous,1)} + ${n(total.delta,1)} = ${n(total.value,1)} · ${n(total.rated_commits,0)} scored commits · started at 0</span></div>
-     <p class="note">Each commit appends one row to the iteration chain: <b>T = T-1 + this commit</b>, hash-linked to the row before it. Every score is added once and unchanged, so the total grows with recorded work, not with quality. Average commit score ${n(stats.average,1)}. Chain length ${n(data.chain_length,0)} rows${data.chain_verified?', linkage checked':', linkage NOT checked'}.</p>`)}
-</div>`:''}`;
-
-function line(host,sets,opts){
-  const el=$(host);if(!el)return;
-  const w=el.clientWidth||600,h=(opts&&opts.height)||150,left=34,right=8,top=10,bottom=20;
-  const all=sets.flatMap(s=>s.values).filter(isNum);
-  if(!all.length)return el.innerHTML='<p class="hint">not recorded</p>';
-  const hi=(opts&&opts.max)||Math.max(...all)*1.1||1,lo=0,count=sets[0].values.length;
-  const x=i=>left+(w-left-right)*i/Math.max(1,count-1),y=v=>top+(h-top-bottom)*(1-(v-lo)/(hi-lo||1));
-  let svg=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opts&&opts.label||'')}">`;
-  for(let i=0;i<=2;i++){const v=hi*i/2;
-    svg+=`<line x1="${left}" x2="${w-right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#e7e2d2"/>`
-      +`<text class="axis" x="0" y="${(y(v)+3).toFixed(1)}">${esc(opts&&opts.fmt?opts.fmt(v):n(v,1))}</text>`}
-  for(const set of sets){
-    let d='';set.values.forEach((v,i)=>{if(!isNum(v))return;d+=(d?' L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)});
-    svg+=`<path d="${d}" fill="none" stroke="${set.color}" stroke-width="1.8"/>`;
-    set.values.forEach((v,i)=>{if(!isNum(v))return;svg+=`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i===count-1?3.5:2}" fill="${set.color}"><title>${esc(set.name+' · '+n(v,3))}</title></circle>`})}
-  svg+=`<text class="axis" x="${left}" y="${h-4}">${esc(series.length?dayOf(series[0].date):'')}</text>`
-    +`<text class="axis" x="${w-right}" y="${h-4}" text-anchor="end">latest</text>`;
-  el.innerHTML=svg+'</svg>';
+@media(max-width:480px){
+  .pie-body{grid-template-columns:1fr;justify-items:center}
+  .pie-legend{width:100%}
+  .eff-top{flex-wrap:wrap;gap:4px 10px}
 }
-function bars(host,values,labels){
-  const el=$(host);if(!el)return;
-  const w=el.clientWidth||600,h=150,left=34,right=8,top=10,bottom=20;
-  const hi=Math.max(...values.filter(isNum),1);
-  const slot=(w-left-right)/Math.max(1,values.length),width=Math.max(3,Math.min(26,slot*.62));
-  let svg=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Surviving edits per commit">`;
-  for(let i=0;i<=2;i++){const v=hi*i/2,y=top+(h-top-bottom)*(1-v/hi);
-    svg+=`<line x1="${left}" x2="${w-right}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e7e2d2"/><text class="axis" x="0" y="${(y+3).toFixed(1)}">${short(v)}</text>`}
-  values.forEach((v,i)=>{if(!isNum(v))return;const bh=(h-top-bottom)*v/hi,x=left+slot*i+(slot-width)/2;
-    svg+=`<rect x="${x.toFixed(1)}" y="${(h-bottom-bh).toFixed(1)}" width="${width.toFixed(1)}" height="${Math.max(1,bh).toFixed(1)}" fill="${i===values.length-1?'#4d6b1c':'#7a9a2e'}" opacity="${i===values.length-1?1:.65}"><title>${esc(labels[i])}</title></rect>`});
-  el.innerHTML=svg+'</svg>';
+@media(prefers-reduced-motion:reduce){
+  .pie-popover,.donut-slice,.repo-chevron,.eff-seg{transition:none}
 }
-function draw(){
-  line('#chart-scores',[{name:'commit score',values:scoreSeries,color:'#4d6b1c'},
-    ...(isNum(stats.average)?[{name:'history average',values:scoreSeries.map(()=>stats.average),color:'#9aa08e'}]:[])],
-    {max:100,fmt:v=>Math.round(v),label:'Score per recorded commit'});
-  line('#chart-effort',[{name:'human tokens / edit',values:ratesHuman,color:'#a86f08'}],
-    {label:'Human tokens per surviving edit',fmt:v=>short(v)});
-  line('#chart-cost',[{name:'AWC / edit',values:ratesCost,color:'#4d6b1c'}],
-    {label:'AWC per surviving edit',fmt:v=>v>=1?v.toFixed(1):v.toFixed(3)});
-  line('#chart-retention',[{name:'survived',values:survival.map(v=>isNum(v)?v*100:null),color:'#4d6b1c'},
-    {name:'reworked',values:survival.map(v=>isNum(v)?(1-v)*100:null),color:'#c2691e'}],{max:100,fmt:v=>Math.round(v)+'%',label:'Retention and rework'});
-  bars('#chart-volume',series.map(p=>p.retained),series.map(p=>p.commit.slice(0,7)+' · '+n(p.retained,0)+' surviving edits'));
-  line('#chart-progress',[{name:'cumulative net lines',values:netSeries,color:'#4d6b1c'}],
-    {label:'Cumulative net lines from recorded commits',fmt:v=>short(v)});
-  bars('#chart-changes',churnSeries,series.map(p=>p.commit.slice(0,7)+' · '+n(isNum(p.insertions)&&isNum(p.deletions)?p.insertions+p.deletions:null,0)+' lines changed'));
-  bars('#chart-prompts',series.map(p=>p.prompts),series.map(p=>p.commit.slice(0,7)+' · '+n(p.prompts,0)+' prompts'));
-}
+</style></head><body><header class="topbar"><div class="wrap"><div class="topbar-inner" id="topbar-inner"></div></div></header><main class="wrap" id="main"></main><noscript><div class="wrap"><p class="empty-state">请启用 JavaScript 查看统计面板，或通过 CLI 读取 JSON 数据。</p></div></noscript><footer class="wrap"><div class="foot"><span>AI-PoW</span><span>仅展示聚合指标 · 不含任何源码与私密路径</span></div></footer><script id="aipow-data" type="application/json">{"schema":"aipow-portfolio-v2","privacy":"metrics-only-no-source","generated_at":"2026-12-05T17:30:00Z","demo":true,"active_project":"laintas","projects":[{"id":"laintas","name":"Laintas","repo_count":4,"tokens":{"total":1423891204,"by_source":[{"label":"Claude Opus 4.6","tokens":768901250,"share":0.54},{"label":"GPT-5.3 Codex","tokens":370211713,"share":0.26},{"label":"Gemini 2.5 Pro","tokens":199344769,"share":0.14},{"label":"DeepSeek R1","tokens":85433472,"share":0.06}],"by_repo":[{"id":"helpwo","name":"Helpwo","tokens":612273218,"share":0.43},{"id":"laintas-cli","name":"laintas-cli","tokens":484123009,"share":0.34},{"id":"semifinished-mcp","name":"semifinished-mcp","tokens":213583681,"share":0.15},{"id":"ai-pow","name":"ai-pow","tokens":113911296,"share":0.08}]},"maintenance":{"first_commit_at":"2025-10-14T08:15:00Z","last_commit_at":"2026-12-05T16:40:00Z","span_days":418,"active_days":186},"code":{"loc":148240,"files":812,"insertions":445800,"deletions":297560,"commits":2684},"effectiveness":{"score_pct":79,"expansion_pct":51,"evolution_pct":28,"rework_pct":21},"repos":[{"id":"helpwo","name":"Helpwo","maintenance":{"first_commit_at":"2026-01-08T11:20:00Z","last_commit_at":"2026-12-05T16:40:00Z","span_days":332,"active_days":148},"code":{"loc":62410,"files":348,"insertions":184200,"deletions":121790,"commits":1240},"effectiveness":{"score_pct":82,"expansion_pct":54,"evolution_pct":28,"rework_pct":18,"basis":"git+aipow","ai_pow_commits":318,"rework_detail":{"git_churn_pct":16.4,"precommit_rework_pct":21.8,"overwritten_pct":14.2,"reintroduced_pct":3.1}},"tokens":{"total":612273218,"by_source":[{"label":"Claude Opus 4.6","tokens":355118466,"share":0.58},{"label":"GPT-5.3 Codex","tokens":159191037,"share":0.26},{"label":"Gemini 2.5 Pro","tokens":97963715,"share":0.16}]}},{"id":"laintas-cli","name":"laintas-cli","maintenance":{"first_commit_at":"2025-10-14T08:15:00Z","last_commit_at":"2026-12-04T21:10:00Z","span_days":418,"active_days":186},"code":{"loc":48120,"files":265,"insertions":142300,"deletions":94180,"commits":892},"effectiveness":{"score_pct":76,"expansion_pct":48,"evolution_pct":28,"rework_pct":24,"basis":"git+aipow","ai_pow_commits":245,"rework_detail":{"git_churn_pct":22.1,"precommit_rework_pct":27.6,"overwritten_pct":18.5,"reintroduced_pct":4.4}},"tokens":{"total":484123009,"by_source":[{"label":"Claude Opus 4.6","tokens":251743965,"share":0.52},{"label":"GPT-5.3 Codex","tokens":140395673,"share":0.29},{"label":"Gemini 2.5 Pro","tokens":58094761,"share":0.12},{"label":"DeepSeek R1","tokens":33888610,"share":0.07}]}},{"id":"semifinished-mcp","name":"semifinished-mcp","maintenance":{"first_commit_at":"2026-07-02T09:00:00Z","last_commit_at":"2026-11-28T19:30:00Z","span_days":157,"active_days":62},"code":{"loc":26090,"files":142,"insertions":94800,"deletions":68710,"commits":384},"effectiveness":{"score_pct":68,"expansion_pct":41,"evolution_pct":27,"rework_pct":32,"basis":"git","ai_pow_commits":0,"rework_detail":{"git_churn_pct":32.0,"precommit_rework_pct":null,"overwritten_pct":null,"reintroduced_pct":null}},"tokens":{"total":213583681,"by_source":[{"label":"Claude Opus 4.6","tokens":98248493,"share":0.46},{"label":"GPT-5.3 Codex","tokens":64075104,"share":0.3},{"label":"DeepSeek R1","tokens":51260084,"share":0.24}]}},{"id":"ai-pow","name":"ai-pow","maintenance":{"first_commit_at":"2026-09-12T06:41:00Z","last_commit_at":"2026-12-05T17:10:00Z","span_days":85,"active_days":34},"code":{"loc":11620,"files":57,"insertions":24500,"deletions":12880,"commits":168},"effectiveness":{"score_pct":88,"expansion_pct":61,"evolution_pct":27,"rework_pct":12,"basis":"git+aipow","ai_pow_commits":64,"rework_detail":{"git_churn_pct":10.5,"precommit_rework_pct":14.1,"overwritten_pct":9.8,"reintroduced_pct":1.2}},"tokens":{"total":113911296,"by_source":[{"label":"Claude Opus 4.6","tokens":63790326,"share":0.56},{"label":"Gemini 2.5 Pro","tokens":43286293,"share":0.38},{"label":"GPT-5.3 Codex","tokens":6834677,"share":0.06}]}}]},{"id":"research-lab","name":"Research Lab","repo_count":2,"tokens":{"total":96420000,"by_source":[{"label":"Gemini 2.5 Pro","tokens":57852000,"share":0.6},{"label":"Claude Sonnet 4.5","tokens":38568000,"share":0.4}],"by_repo":[{"id":"granite-quant","name":"granite-quant","tokens":64280000,"share":0.6667},{"id":"bench-cmp","name":"bench-cmp","tokens":32140000,"share":0.3333}]},"maintenance":{"first_commit_at":"2026-08-19T12:00:00Z","last_commit_at":"2026-11-18T14:20:00Z","span_days":109,"active_days":39},"code":{"loc":18450,"files":96,"insertions":41200,"deletions":22750,"commits":214},"effectiveness":{"score_pct":81,"expansion_pct":55,"evolution_pct":26,"rework_pct":19},"repos":[{"id":"granite-quant","name":"granite-quant","maintenance":{"first_commit_at":"2026-08-19T12:00:00Z","last_commit_at":"2026-11-18T14:20:00Z","span_days":109,"active_days":31},"code":{"loc":12900,"files":64,"insertions":29400,"deletions":16500,"commits":148},"effectiveness":{"score_pct":83,"expansion_pct":57,"evolution_pct":26,"rework_pct":17,"basis":"git","ai_pow_commits":0,"rework_detail":{"git_churn_pct":17.0,"precommit_rework_pct":null,"overwritten_pct":null,"reintroduced_pct":null}},"tokens":{"total":64280000,"by_source":[{"label":"Gemini 2.5 Pro","tokens":41782000,"share":0.65},{"label":"Claude Sonnet 4.5","tokens":22498000,"share":0.35}]}},{"id":"bench-cmp","name":"bench-cmp","maintenance":{"first_commit_at":"2026-10-02T09:30:00Z","last_commit_at":"2026-11-13T15:20:00Z","span_days":65,"active_days":16},"code":{"loc":5550,"files":32,"insertions":11800,"deletions":6250,"commits":66},"effectiveness":{"score_pct":77,"expansion_pct":51,"evolution_pct":26,"rework_pct":23,"basis":"git","ai_pow_commits":0,"rework_detail":{"git_churn_pct":23.0,"precommit_rework_pct":null,"overwritten_pct":null,"reintroduced_pct":null}},"tokens":{"total":32140000,"by_source":[{"label":"Gemini 2.5 Pro","tokens":16070000,"share":0.5},{"label":"Claude Sonnet 4.5","tokens":16070000,"share":0.5}]}}]}]}</script><script id="aipow-live" type="application/json">null</script><script>
+(() => {
+  const initialData = JSON.parse(document.getElementById('aipow-data').textContent);
+  const liveCfg = JSON.parse(document.getElementById('aipow-live').textContent || 'null');
+  const COLORS = ['#2b5b2e', '#3c6e8f', '#b84b23', '#7a6394', '#b07b26', '#5a6e63', '#8c7d6b'];
 
-const indexGrids=[...$('#content').querySelectorAll(':scope > .grid')];
-const latestScore=rows.length&&rows[0].score?rows[0].score:null;
-const historyView=`<div class="section-heading"><h2>Iteration history</h2><p>Newest first · Select a change to view its score</p></div><section class="iterations"><div class="scroll"><table><thead><tr><th>Version / change</th><th class="r">Iteration score</th><th class="r opt">Survival</th><th class="r opt">Steering</th><th class="r opt">Running total</th></tr></thead><tbody>${rows.map(p=>`<tr><td><a class="iteration-title" href="${esc((data.links&&data.links.commit)||'reports/')}${esc(p.commit)}.html">${esc(p.title)}</a><span class="hint">${esc(p.commit.slice(0,7))} · ${esc(dayOf(p.date))}</span></td><td class="r iteration-score num">${p.score?`<span class="gchip" style="background:${gradeColor(p.score.grade)}">${esc(p.score.grade)}</span>`:''}${n(p.score?p.score.value:null,1)}</td><td class="r opt num">${p.operations?pct(p.retained/p.operations,0):NA}</td><td class="r opt num">${p.retained?n(p.human_tokens/p.retained,0):NA}</td><td class="r opt num">${n(p.total,1)}</td></tr>`).join('')||'<tr><td colspan="5">No iterations recorded</td></tr>'}</tbody></table></div></section>`;
-scoreLayout(scoreHero('Total score',total?total.value:null,'','The cumulative score of all rated iterations through the current version.',
-  '<h3>How the total changed</h3>'+kv('Previous total',n(total?total.previous:null,1))+
-  kv('This iteration adds',isNum(total&&total.delta)?'+'+n(total.delta,1):NA)+kv('Rated iterations',n(total?total.rated_commits:lt.scored_commits,0))+
-  (isNum(stats.average)?kv('Average commit score',n(stats.average,1)):'')+
-  (latestScore?kv('Latest commit',latestScore.value+' · grade '+latestScore.grade):'')+
-  '<p class="note">Total = previous total + this iteration score. The total grows with recorded work; it does not measure code quality.</p>'),[
-  ['Efficiency & trends','Human input, cost, retention and execution',[indexGrids[3],indexGrids[4],indexGrids[9]]],
-  ['Usage & development style','Models, tools, artifacts and development patterns',[indexGrids[5],indexGrids[7]]],
-  ['Scoring & accumulation','Algorithms, accumulation rules and chain verification',indexGrids.slice(10)]
-],historyView,[indexGrids[0],indexGrids[1],indexGrids[2],indexGrids[8]]);
-$('#content').addEventListener('toggle',()=>requestAnimationFrame(draw),true);
-draw();
-let timer;addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(draw,150)});
+  let state = {
+    data: initialData,
+    projectId: initialData.active_project || (initialData.projects[0] && initialData.projects[0].id) || null,
+    sortBy: 'default',
+    pieMode: 'source',
+    piePinned: false,
+    pieHovering: false,
+    pieFocusIdx: -1,
+    expandedRepos: new Set(),
+    liveError: false,
+    refreshing: false
+  };
 
-let printCollapsed=[];
-addEventListener('beforeprint',()=>{printCollapsed=[...document.querySelectorAll('details:not([open])')];printCollapsed.forEach(el=>el.open=true);dispatchEvent(new Event('resize'));});
-addEventListener('afterprint',()=>{printCollapsed.forEach(el=>el.open=false);printCollapsed=[];});
-document.getElementById('print').addEventListener('click',()=>window.print());
+  const $ = sel => document.querySelector(sel);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function fmtTokens(n) {
+    const x = Number(n || 0);
+    if (x >= 1e9) return (x / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+    if (x >= 1e6) return (x / 1e6).toFixed(x >= 1e8 ? 1 : 2).replace(/\.?0+$/, '') + 'M';
+    if (x >= 1e3) return (x / 1e3).toFixed(x >= 1e5 ? 0 : 1).replace(/\.?0+$/, '') + 'k';
+    return x.toLocaleString('en-US');
+  }
+
+  function fmtLoc(n) {
+    const x = Number(n || 0);
+    if (x >= 1e6) return (x / 1e6).toFixed(2) + 'M';
+    if (x >= 1e3) return (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'k';
+    return x.toLocaleString('en-US');
+  }
+
+  function fmtSpanHuman(days) {
+    const d = Math.max(0, Number(days || 0));
+    if (d === 0) return '刚创建';
+    if (d < 30) return d + ' 天';
+    const years = Math.floor(d / 365);
+    const months = Math.floor((d % 365) / 30);
+    if (years > 0 && months > 0) return years + ' 年 ' + months + ' 个月';
+    if (years > 0) return years + ' 年';
+    return months + ' 个月';
+  }
+
+  function fmtDate(iso) {
+    return iso ? String(iso).slice(0, 10) : '—';
+  }
+
+  function activeProject() {
+    const list = state.data.projects || [];
+    return list.find(p => p.id === state.projectId) || list[0] || null;
+  }
+
+  function pieItems(proj) {
+    if (!proj) return [];
+    if (state.pieMode === 'repo') {
+      return (proj.tokens.by_repo || []).map(r => ({label: r.name, tokens: r.tokens, share: r.share}));
+    }
+    return (proj.tokens.by_source || []).map(s => ({label: s.label, tokens: s.tokens, share: s.share}));
+  }
+
+  function donutSvg(items) {
+    const r = 50, cx = 69, cy = 69, stroke = 17;
+    const circ = 2 * Math.PI * r;
+    const gap = items.length > 1 ? 1.8 : 0;
+    let offset = 0;
+    const arcs = items.map((item, idx) => {
+      const share = Math.max(0, Number(item.share || 0));
+      const rawLen = share * circ;
+      const len = Math.max(share > 0 ? 1.5 : 0, rawLen - gap);
+      const dash = `${len.toFixed(2)} ${(circ - len).toFixed(2)}`;
+      const dashOffset = (-offset).toFixed(2);
+      offset += rawLen;
+      const color = COLORS[idx % COLORS.length];
+      const hot = state.pieFocusIdx === idx;
+      const dim = state.pieFocusIdx >= 0 && !hot;
+      return `<circle class="donut-slice${hot ? ' hot' : ''}${dim ? ' dim' : ''}" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-dasharray="${dash}" stroke-dashoffset="${dashOffset}"><title>${esc(item.label)}: ${(share * 100).toFixed(1)}% (${fmtTokens(item.tokens)})</title></circle>`;
+    }).join('');
+    return `<svg viewBox="0 0 138 138" role="img" aria-label="Token 来源分布环形图"><g transform="rotate(-90 ${cx} ${cy})"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ebe8de" stroke-width="${stroke}"/>${arcs}</g></svg>`;
+  }
+
+  function renderPieCard(proj) {
+    const items = pieItems(proj);
+    const total = proj ? Number(proj.tokens.total || 0) : 0;
+    const focus = state.pieFocusIdx >= 0 && items[state.pieFocusIdx] ? items[state.pieFocusIdx] : null;
+    const centerMain = focus ? (focus.share * 100).toFixed(1).replace(/\.0$/, '') + '%' : fmtTokens(total);
+    const centerSub = focus ? focus.label : (state.pieMode === 'repo' ? '按仓库' : '按模型来源');
+
+    const body = items.length ? `
+      <div class="pie-body">
+        <div class="donut-box">
+          ${donutSvg(items)}
+          <div class="donut-center">
+            <b class="num">${esc(centerMain)}</b>
+            <span>${esc(centerSub)}</span>
+          </div>
+        </div>
+        <ul class="pie-legend">
+          ${items.map((item, idx) => `
+            <li data-idx="${idx}" class="${state.pieFocusIdx === idx ? 'hot' : ''}">
+              <span class="pie-swatch" style="background:${COLORS[idx % COLORS.length]}"></span>
+              <span class="pie-name" title="${esc(item.label)}">${esc(item.label)}</span>
+              <span class="pie-share num">${(item.share * 100).toFixed(1)}%</span>
+              <span class="pie-val num">${esc(fmtTokens(item.tokens))}</span>
+            </li>`).join('')}
+        </ul>
+      </div>` : `<p class="pie-empty">暂无 Token 录制记录。在仓库运行 <code>aipow init</code> 后，模型调用将自动归集到此处。</p>`;
+
+    return `
+      <div class="pie-card">
+        <div class="pie-head">
+          <span class="pie-title">Token 来源分布</span>
+          <div class="seg-tabs" role="tablist" aria-label="Token 统计维度">
+            <button type="button" class="seg-tab${state.pieMode === 'source' ? ' active' : ''}" data-pie-mode="source" role="tab" aria-selected="${state.pieMode === 'source'}">按模型来源</button>
+            <button type="button" class="seg-tab${state.pieMode === 'repo' ? ' active' : ''}" data-pie-mode="repo" role="tab" aria-selected="${state.pieMode === 'repo'}">按仓库占比</button>
+          </div>
+        </div>
+        ${body}
+      </div>`;
+  }
+
+  function sortedRepos(repos) {
+    const arr = [...(repos || [])];
+    if (state.sortBy === 'loc') return arr.sort((a, b) => b.code.loc - a.code.loc || a.name.localeCompare(b.name));
+    if (state.sortBy === 'eff') return arr.sort((a, b) => b.effectiveness.score_pct - a.effectiveness.score_pct || b.code.loc - a.code.loc);
+    if (state.sortBy === 'tokens') return arr.sort((a, b) => b.tokens.total - a.tokens.total || b.code.loc - a.code.loc);
+    return arr;
+  }
+
+  function renderRepoDrawer(repo) {
+    const eff = repo.effectiveness;
+    const rd = eff.rework_detail || {};
+    const srcs = repo.tokens.by_source || [];
+    const basisText = eff.basis === 'git+aipow'
+      ? `Git + AI-PoW 双轨（已封存 ${eff.ai_pow_commits} 次迭代）`
+      : 'Git 提交历史';
+    const tokenBar = srcs.length
+      ? `<div class="mini-stack">${srcs.map((s, i) => `<span style="width:${(s.share * 100).toFixed(2)}%;background:${COLORS[i % COLORS.length]}"></span>`).join('')}</div>
+         <div class="mini-legend">${srcs.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.label)} ${(s.share * 100).toFixed(0)}%</span>`).join('')}</div>`
+      : `<p class="drawer-note" style="margin-top:0">本仓库尚未记录 Token 用量</p>`;
+
+    return `
+      <div class="drawer-grid">
+        <div class="drawer-block">
+          <h3>有效度拆解（${esc(basisText)}）</h3>
+          <div class="kv-list">
+            <div class="kv-row"><span>功能扩展（净新增与新模块）</span><b class="exp-ink">${eff.expansion_pct}%</b></div>
+            <div class="kv-row"><span>正常演进（成熟代码迭代）</span><b>${eff.evolution_pct}%</b></div>
+            <div class="kv-row"><span>反复修改（返工与短期回退）</span><b class="rew-ink">${eff.rework_pct}%</b></div>
+            <div class="kv-row"><span>Git 14日内短期返工占比</span><b>${Number(rd.git_churn_pct || 0).toFixed(1)}%</b></div>
+            ${rd.precommit_rework_pct !== null && rd.precommit_rework_pct !== undefined
+              ? `<div class="kv-row"><span>AI-PoW 提交前覆写/返工</span><b>${Number(rd.precommit_rework_pct).toFixed(1)}%</b></div>` : ''}
+          </div>
+        </div>
+        <div class="drawer-block">
+          <h3>本仓库 Token 来源与周期</h3>
+          ${tokenBar}
+          <div class="kv-list" style="margin-top:12px">
+            <div class="kv-row"><span>仓库创建时间</span><b>${esc(fmtDate(repo.maintenance.first_commit_at))}</b></div>
+            <div class="kv-row"><span>最近提交</span><b>${esc(fmtDate(repo.maintenance.last_commit_at))}</b></div>
+            <div class="kv-row"><span>源文件数 / 提交数</span><b>${repo.code.files.toLocaleString('en-US')} / ${repo.code.commits.toLocaleString('en-US')}</b></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function render() {
+    const projects = state.data.projects || [];
+    const proj = activeProject();
+    document.title = (proj ? proj.name + ' · ' : '') + 'AI-PoW';
+
+    // Topbar
+    const selector = projects.length > 1
+      ? `<span class="project-select-wrap"><select class="project-select" id="project-select" aria-label="切换项目组">${projects.map(p => `<option value="${esc(p.id)}"${proj && p.id === proj.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+      : `<span class="project-title">${esc(proj ? proj.name : 'AI-PoW')}</span>`;
+
+    const statusRight = liveCfg
+      ? `<span class="live-pill"><span class="live-dot${state.liveError ? ' err' : ''}"></span><span>${state.liveError ? '刷新异常' : '实时监控'} · ${esc(fmtDate(state.data.generated_at))} ${esc(String(state.data.generated_at || '').slice(11, 16))}</span></span>
+         <button type="button" class="icon-btn" id="refresh-btn"${state.refreshing ? ' disabled' : ''}>${state.refreshing ? '刷新中' : '刷新'}</button>`
+      : `${state.data.demo ? '<span class="demo-tag">示例数据</span>' : ''}<span>更新于 ${esc(fmtDate(state.data.generated_at))}</span>`;
+
+    $('#topbar-inner').innerHTML = `
+      <div class="brand-group">
+        <span class="mark" aria-hidden="true"><i></i><i></i></span>
+        ${selector}
+        ${proj ? `<span class="meta-dot" aria-hidden="true"></span><span class="repo-count num">${proj.repo_count} 个仓库</span>` : ''}
+      </div>
+      <div class="status-bar">${statusRight}</div>`;
+
+    if (!proj) {
+      $('#main').innerHTML = `<div class="empty-state"><strong>暂无已配置的项目</strong><p>使用 <code>aipow project add laintas /path/to/repo</code> 添加仓库后生成视图。</p></div>`;
+      bindEvents();
+      return;
+    }
+
+    const totalTok = Number(proj.tokens.total || 0);
+    const isOpen = state.piePinned || state.pieHovering;
+    const repos = sortedRepos(proj.repos);
+
+    const rowsHtml = repos.length ? repos.map(repo => {
+      const open = state.expandedRepos.has(repo.id);
+      const eff = repo.effectiveness;
+      const tokPart = repo.tokens.total > 0 ? `<span>${esc(fmtTokens(repo.tokens.total))} tok</span>` : '';
+      return `
+        <div class="repo-row-wrap">
+          <button type="button" class="repo-row" data-repo-id="${esc(repo.id)}" aria-expanded="${open}">
+            <div>
+              <div class="repo-name-line">
+                <svg class="repo-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="repo-name">${esc(repo.name)}</span>
+              </div>
+              <div class="repo-meta num">
+                <span>维护 ${esc(fmtSpanHuman(repo.maintenance.span_days))}</span>
+                <span>·</span>
+                <span>${repo.code.commits.toLocaleString('en-US')} commits</span>
+                ${tokPart ? '<span>·</span>' + tokPart : ''}
+              </div>
+            </div>
+            <div class="code-col">
+              <div class="code-loc num">${esc(fmtLoc(repo.code.loc))}<small>行</small></div>
+              <div class="code-churn num">+${esc(fmtLoc(repo.code.insertions))} / -${esc(fmtLoc(repo.code.deletions))}</div>
+            </div>
+            <div class="eff-col">
+              <div class="eff-top">
+                <span class="eff-pct num">${eff.score_pct}%</span>
+                <span class="eff-parts num">扩展 ${eff.expansion_pct}% · 演进 ${eff.evolution_pct}% · 反复 ${eff.rework_pct}%</span>
+              </div>
+              <div class="eff-bar" title="功能扩展 ${eff.expansion_pct}% / 正常演进 ${eff.evolution_pct}% / 反复修改 ${eff.rework_pct}%">
+                <span class="eff-seg exp" style="width:${eff.expansion_pct}%"></span>
+                <span class="eff-seg evo" style="width:${eff.evolution_pct}%"></span>
+                <span class="eff-seg rew" style="width:${eff.rework_pct}%"></span>
+              </div>
+            </div>
+          </button>
+          <div class="repo-drawer${open ? ' open' : ''}">${open ? renderRepoDrawer(repo) : ''}</div>
+        </div>`;
+    }).join('') : `<div class="empty-state"><strong>该项目组下暂无仓库</strong></div>`;
+
+    $('#main').innerHTML = `
+      <section class="hero" aria-label="项目核心指标">
+        <div class="hero-tokens">
+          <h1 class="metric-heading">全项目 Token 消耗</h1>
+          <div class="token-trigger-wrap${isOpen ? ' open' : ''}" id="token-trigger-wrap">
+            <button type="button" class="token-trigger" id="token-trigger" aria-expanded="${isOpen}" aria-controls="pie-popover">
+              <span class="token-figure num">${esc(fmtTokens(totalTok))}</span>
+              <span class="token-unit">tokens</span>
+              <span class="pie-cue" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M8 2v6h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </button>
+            <div class="pie-popover" id="pie-popover" role="region" aria-label="Token 来源饼图">
+              ${renderPieCard(proj)}
+            </div>
+          </div>
+          <div class="token-sub">
+            <span class="token-exact num">${totalTok.toLocaleString('en-US')} tokens</span>
+            <span class="meta-dot" aria-hidden="true"></span>
+            <span class="hover-hint">悬停或点击查看来源饼图</span>
+          </div>
+        </div>
+
+        <div class="hero-maint">
+          <div>
+            <h2 class="metric-heading">项目维护时间</h2>
+            <div class="maint-figure num">${proj.maintenance.span_days.toLocaleString('en-US')}<span class="maint-unit">天</span></div>
+            <div class="maint-human">${esc(fmtSpanHuman(proj.maintenance.span_days))}</div>
+          </div>
+          <div class="maint-range num">
+            ${esc(fmtDate(proj.maintenance.first_commit_at))} 至今 · 活跃 ${proj.maintenance.active_days.toLocaleString('en-US')} 天
+          </div>
+        </div>
+      </section>
+
+      <section class="repos-section" aria-label="各仓库代码量与有效度">
+        <div class="repos-head">
+          <div class="repos-title-group">
+            <h2>各仓库代码量与有效度</h2>
+            <span class="repos-summary num">总计 ${esc(fmtLoc(proj.code.loc))} 行 · 综合有效度 ${proj.effectiveness.score_pct}%</span>
+          </div>
+          <div class="sort-group" role="group" aria-label="排序方式">
+            <span class="sort-label">排序</span>
+            ${[['default','默认'],['tokens','Token'],['loc','代码量'],['eff','有效度']].map(([k, lbl]) =>
+              `<button type="button" class="sort-btn${state.sortBy === k ? ' active' : ''}" data-sort="${k}">${lbl}</button>`
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="legend-strip">
+          <span class="legend-item"><i style="background:var(--exp)"></i>功能扩展</span>
+          <span class="legend-item"><i style="background:var(--evo)"></i>正常演进</span>
+          <span class="legend-item"><i style="background:var(--rew)"></i>反复修改</span>
+        </div>
+
+        <div class="repo-list">
+          <div class="repo-cols">
+            <span>仓库 / 维护时长</span>
+            <span class="col-code">代码量（净量 / 累计）</span>
+            <span>有效度构成</span>
+          </div>
+          ${rowsHtml}
+        </div>
+      </section>`;
+
+    bindEvents();
+  }
+
+  function updatePieOnly() {
+    const proj = activeProject();
+    const pop = $('#pie-popover');
+    if (pop && proj) {
+      pop.innerHTML = renderPieCard(proj);
+      bindPieInner();
+    }
+    const wrap = $('#token-trigger-wrap');
+    const trig = $('#token-trigger');
+    const open = state.piePinned || state.pieHovering;
+    if (wrap) wrap.classList.toggle('open', open);
+    if (trig) trig.setAttribute('aria-expanded', String(open));
+  }
+
+  let leaveTimer = null;
+
+  function bindPieInner() {
+    const pop = $('#pie-popover');
+    if (!pop) return;
+    pop.querySelectorAll('[data-pie-mode]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        state.pieMode = btn.getAttribute('data-pie-mode');
+        state.pieFocusIdx = -1;
+        state.piePinned = true;
+        updatePieOnly();
+      });
+    });
+    const hoverables = pop.querySelectorAll('[data-idx]');
+    hoverables.forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        const idx = Number(el.getAttribute('data-idx'));
+        if (state.pieFocusIdx !== idx) {
+          state.pieFocusIdx = idx;
+          updatePieOnly();
+        }
+      });
+      el.addEventListener('mouseleave', () => {
+        if (state.pieFocusIdx !== -1) {
+          state.pieFocusIdx = -1;
+          updatePieOnly();
+        }
+      });
+    });
+  }
+
+  function bindEvents() {
+    const sel = $('#project-select');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        state.projectId = sel.value;
+        state.piePinned = false;
+        state.pieHovering = false;
+        state.pieFocusIdx = -1;
+        state.expandedRepos.clear();
+        render();
+      });
+    }
+
+    const wrap = $('#token-trigger-wrap');
+    const trig = $('#token-trigger');
+    if (wrap && trig) {
+      wrap.addEventListener('mouseenter', () => {
+        clearTimeout(leaveTimer);
+        state.pieHovering = true;
+        wrap.classList.add('open');
+        trig.setAttribute('aria-expanded', 'true');
+      });
+      wrap.addEventListener('mouseleave', () => {
+        leaveTimer = setTimeout(() => {
+          state.pieHovering = false;
+          state.pieFocusIdx = -1;
+          if (!state.piePinned) {
+            wrap.classList.remove('open');
+            trig.setAttribute('aria-expanded', 'false');
+          }
+        }, 140);
+      });
+      trig.addEventListener('click', e => {
+        e.stopPropagation();
+        state.piePinned = !state.piePinned;
+        if (!state.piePinned) state.pieHovering = false;
+        updatePieOnly();
+      });
+    }
+    bindPieInner();
+
+    document.querySelectorAll('[data-sort]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.sortBy = btn.getAttribute('data-sort');
+        render();
+      });
+    });
+
+    document.querySelectorAll('.repo-row[data-repo-id]').forEach(row => {
+      row.addEventListener('click', () => {
+        const id = row.getAttribute('data-repo-id');
+        if (state.expandedRepos.has(id)) state.expandedRepos.delete(id);
+        else state.expandedRepos.add(id);
+        render();
+      });
+    });
+
+    const refBtn = $('#refresh-btn');
+    if (refBtn && liveCfg) {
+      refBtn.addEventListener('click', () => fetchLive());
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const wrap = $('#token-trigger-wrap');
+    if (state.piePinned && wrap && !wrap.contains(e.target)) {
+      state.piePinned = false;
+      state.pieHovering = false;
+      state.pieFocusIdx = -1;
+      updatePieOnly();
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && (state.piePinned || state.pieHovering)) {
+      state.piePinned = false;
+      state.pieHovering = false;
+      state.pieFocusIdx = -1;
+      updatePieOnly();
+    }
+  });
+
+  async function fetchLive() {
+    if (!liveCfg || state.refreshing) return;
+    state.refreshing = true;
+    render();
+    try {
+      const res = await fetch(liveCfg.endpoint, {cache: 'no-store'});
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const next = await res.json();
+      if (next && Array.isArray(next.projects)) {
+        state.data = next;
+        state.liveError = false;
+      }
+    } catch (_) {
+      state.liveError = true;
+    } finally {
+      state.refreshing = false;
+      render();
+    }
+  }
+
+  render();
+  if (liveCfg && Number(liveCfg.refresh_seconds) >= 5) {
+    setInterval(fetchLive, Number(liveCfg.refresh_seconds) * 1000);
+  }
+})();
 </script></body></html>

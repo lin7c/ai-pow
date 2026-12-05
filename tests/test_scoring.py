@@ -222,12 +222,12 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("derived", index)
         report = self.rec.html_report(destination=self.root / "commit.html")
         page = report.read_text()
-        # The parent hash belongs on the proof; the project total and history do not.
+        self.assertIn("aipow-portfolio-v2", page)
         self.assertNotIn("commit-sum-v1", page)
-        self.assertNotIn("Recorded commits", page)
-        self.assertNotIn("Project total", page)
         summary_path = self.rec.html_index(destination=self.root / "summary.html")
-        self.assertIn(first, summary_path.read_text())
+        summary_html = summary_path.read_text()
+        self.assertIn("aipow-portfolio-v2", summary_html)
+        self.assertNotIn(first, summary_html)  # Commit SHAs and source details do not leak into public HTML.
         with self.assertRaises(FileExistsError):
             self.rec.html_report(destination=report)
         self.assertEqual(self.rec.proof()["proof_hash"], proof["proof_hash"])
