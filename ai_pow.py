@@ -1648,7 +1648,8 @@ def main(argv=None):
     port_cmd.add_argument("project", nargs="?", help="Optional project group name")
     port_cmd.add_argument("--config", help="Portfolio config file path")
     port_cmd.add_argument("--repo", action="append", default=[], help="Ad-hoc repo path (or alias=/path)")
-    port_cmd.add_argument("--name", help="Display name when using --repo")
+    port_cmd.add_argument("--dir", action="append", default=[], help="Auto-discover all Git repos inside a directory")
+    port_cmd.add_argument("--name", help="Display name when using --repo or --dir")
     port_cmd.add_argument("--html", action="store_true", help="Render standalone offline HTML")
     port_cmd.add_argument("--scan-agents", action="store_true", help="Also scan local Claude Code and Codex session token logs")
     port_cmd.add_argument("--output", help="Output file path for HTML or JSON")
@@ -1658,7 +1659,8 @@ def main(argv=None):
     srv_cmd.add_argument("project", nargs="?", help="Optional project group name to restrict to")
     srv_cmd.add_argument("--config", help="Portfolio config file path")
     srv_cmd.add_argument("--repo", action="append", default=[], help="Ad-hoc repo path (or alias=/path)")
-    srv_cmd.add_argument("--name", help="Display name when using --repo")
+    srv_cmd.add_argument("--dir", action="append", default=[], help="Auto-discover all Git repos inside a directory")
+    srv_cmd.add_argument("--name", help="Display name when using --repo or --dir")
     srv_cmd.add_argument("--scan-agents", action="store_true", help="Also scan local Claude Code and Codex session token logs")
     srv_cmd.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1)")
     srv_cmd.add_argument("--port", type=int, default=8765, help="Listen port (default 8765)")
@@ -1686,7 +1688,7 @@ def main(argv=None):
             snap = collect_portfolio_snapshot(
                 config_path=args.config, project=args.project,
                 adhoc_repos=args.repo or None, adhoc_name=args.name,
-                scan_agents=args.scan_agents,
+                scan_agents=args.scan_agents, adhoc_dirs=args.dir or None,
             )
             if args.html or (args.output and args.output.endswith(".html")):
                 html = render_portfolio(snap)
@@ -1720,7 +1722,7 @@ def main(argv=None):
                 return collect_portfolio_snapshot(
                     config_path=args.config, project=args.project,
                     adhoc_repos=args.repo or None, adhoc_name=args.name,
-                    scan_agents=args.scan_agents,
+                    scan_agents=args.scan_agents, adhoc_dirs=args.dir or None,
                 )
             httpd = make_monitor_server(
                 _loader, host=args.host, port=args.port,

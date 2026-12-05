@@ -265,13 +265,13 @@ JS_PORTFOLIO = r"""
 
   function fmtSpanHuman(days) {
     const d = Math.max(0, Number(days || 0));
-    if (d === 0) return '刚创建';
-    if (d < 30) return d + ' 天';
+    if (d === 0) return 'New';
+    if (d < 30) return d + (d === 1 ? ' day' : ' days');
     const years = Math.floor(d / 365);
     const months = Math.floor((d % 365) / 30);
-    if (years > 0 && months > 0) return years + ' 年 ' + months + ' 个月';
-    if (years > 0) return years + ' 年';
-    return months + ' 个月';
+    if (years > 0 && months > 0) return years + 'y ' + months + 'mo';
+    if (years > 0) return years + (years === 1 ? ' year' : ' years');
+    return months + (months === 1 ? ' month' : ' months');
   }
 
   function fmtDate(iso) {
@@ -311,7 +311,7 @@ JS_PORTFOLIO = r"""
       const dim = state.pieFocusIdx >= 0 && !hot;
       return `<circle class="donut-slice${hot ? ' hot' : ''}${dim ? ' dim' : ''}" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-dasharray="${dash}" stroke-dashoffset="${dashOffset}"><title>${esc(item.label)}: ${(share * 100).toFixed(1)}% (${fmtTokens(item.tokens)})</title></circle>`;
     }).join('');
-    return `<svg viewBox="0 0 138 138" role="img" aria-label="Token 来源分布环形图"><g transform="rotate(-90 ${cx} ${cy})"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ebe8de" stroke-width="${stroke}"/>${arcs}</g></svg>`;
+    return `<svg viewBox="0 0 138 138" role="img" aria-label="Token source distribution donut chart"><g transform="rotate(-90 ${cx} ${cy})"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ebe8de" stroke-width="${stroke}"/>${arcs}</g></svg>`;
   }
 
   function renderPieCard(proj) {
@@ -319,7 +319,7 @@ JS_PORTFOLIO = r"""
     const total = proj ? Number(proj.tokens.total || 0) : 0;
     const focus = state.pieFocusIdx >= 0 && items[state.pieFocusIdx] ? items[state.pieFocusIdx] : null;
     const centerMain = focus ? (focus.share * 100).toFixed(1).replace(/\.0$/, '') + '%' : fmtTokens(total);
-    const centerSub = focus ? focus.label : (state.pieMode === 'agent' ? '按 Agent' : state.pieMode === 'repo' ? '按仓库' : '按模型');
+    const centerSub = focus ? focus.label : (state.pieMode === 'agent' ? 'By agent' : state.pieMode === 'repo' ? 'By repo' : 'By model');
 
     const body = items.length ? `
       <div class="pie-body">
@@ -339,16 +339,16 @@ JS_PORTFOLIO = r"""
               <span class="pie-val num">${esc(fmtTokens(item.tokens))}</span>
             </li>`).join('')}
         </ul>
-      </div>` : `<p class="pie-empty">暂无 Token 录制记录。在仓库运行 <code>aipow init</code> 后，模型调用将自动归集到此处。</p>`;
+      </div>` : `<p class="pie-empty">No token usage recorded yet. Run <code>aipow init</code> or enable <code>--scan-agents</code> to aggregate model and agent usage.</p>`;
 
     return `
       <div class="pie-card">
         <div class="pie-head">
-          <span class="pie-title">Token 来源分布</span>
-          <div class="seg-tabs" role="tablist" aria-label="Token 统计维度">
-            <button type="button" class="seg-tab${state.pieMode === 'source' ? ' active' : ''}" data-pie-mode="source" role="tab" aria-selected="${state.pieMode === 'source'}">按模型</button>
-            <button type="button" class="seg-tab${state.pieMode === 'agent' ? ' active' : ''}" data-pie-mode="agent" role="tab" aria-selected="${state.pieMode === 'agent'}">按 Agent</button>
-            <button type="button" class="seg-tab${state.pieMode === 'repo' ? ' active' : ''}" data-pie-mode="repo" role="tab" aria-selected="${state.pieMode === 'repo'}">按仓库</button>
+          <span class="pie-title">Token Breakdown</span>
+          <div class="seg-tabs" role="tablist" aria-label="Token breakdown view">
+            <button type="button" class="seg-tab${state.pieMode === 'source' ? ' active' : ''}" data-pie-mode="source" role="tab" aria-selected="${state.pieMode === 'source'}">Models</button>
+            <button type="button" class="seg-tab${state.pieMode === 'agent' ? ' active' : ''}" data-pie-mode="agent" role="tab" aria-selected="${state.pieMode === 'agent'}">Agents</button>
+            <button type="button" class="seg-tab${state.pieMode === 'repo' ? ' active' : ''}" data-pie-mode="repo" role="tab" aria-selected="${state.pieMode === 'repo'}">Repos</button>
           </div>
         </div>
         ${body}
@@ -369,37 +369,37 @@ JS_PORTFOLIO = r"""
     const srcs = repo.tokens.by_source || [];
     const agents = repo.tokens.by_agent || [];
     const basisText = eff.basis === 'git+aipow'
-      ? `Git + AI-PoW 双轨（已封存 ${eff.ai_pow_commits} 次迭代）`
-      : 'Git 提交历史';
+      ? `Git + AI-PoW · ${eff.ai_pow_commits} sealed`
+      : 'Git history';
     const agentLine = agents.length
-      ? `<div class="kv-row"><span>Agent 来源</span><b>${agents.map(a => `${esc(a.label)} ${Math.round(a.share * 100)}%`).join(' · ')}</b></div>`
+      ? `<div class="kv-row"><span>Agents</span><b>${agents.map(a => `${esc(a.label)} ${Math.round(a.share * 100)}%`).join(' · ')}</b></div>`
       : '';
     const tokenBar = srcs.length
       ? `<div class="mini-stack">${srcs.map((s, i) => `<span style="width:${(s.share * 100).toFixed(2)}%;background:${COLORS[i % COLORS.length]}"></span>`).join('')}</div>
          <div class="mini-legend">${srcs.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.label)} ${(s.share * 100).toFixed(0)}%</span>`).join('')}</div>`
-      : `<p class="drawer-note" style="margin-top:0">本仓库尚未记录 Token 用量</p>`;
+      : `<p class="drawer-note" style="margin-top:0">No token usage recorded for this repository yet.</p>`;
 
     return `
       <div class="drawer-grid">
         <div class="drawer-block">
-          <h3>有效度拆解（${esc(basisText)}）</h3>
+          <h3>Effectiveness Breakdown (${esc(basisText)})</h3>
           <div class="kv-list">
-            <div class="kv-row"><span>功能扩展（净新增与新模块）</span><b class="exp-ink">${eff.expansion_pct}%</b></div>
-            <div class="kv-row"><span>正常演进（成熟代码迭代）</span><b>${eff.evolution_pct}%</b></div>
-            <div class="kv-row"><span>反复修改（返工与短期回退）</span><b class="rew-ink">${eff.rework_pct}%</b></div>
-            <div class="kv-row"><span>Git 14日内短期返工占比</span><b>${Number(rd.git_churn_pct || 0).toFixed(1)}%</b></div>
+            <div class="kv-row"><span>Feature expansion (net growth &amp; new modules)</span><b class="exp-ink">${eff.expansion_pct}%</b></div>
+            <div class="kv-row"><span>Normal evolution (mature code updates)</span><b>${eff.evolution_pct}%</b></div>
+            <div class="kv-row"><span>Rework (short-window churn &amp; reverts)</span><b class="rew-ink">${eff.rework_pct}%</b></div>
+            <div class="kv-row"><span>Git 14-day rework share</span><b>${Number(rd.git_churn_pct || 0).toFixed(1)}%</b></div>
             ${rd.precommit_rework_pct !== null && rd.precommit_rework_pct !== undefined
-              ? `<div class="kv-row"><span>AI-PoW 提交前覆写/返工</span><b>${Number(rd.precommit_rework_pct).toFixed(1)}%</b></div>` : ''}
+              ? `<div class="kv-row"><span>AI-PoW pre-commit overwrite share</span><b>${Number(rd.precommit_rework_pct).toFixed(1)}%</b></div>` : ''}
           </div>
         </div>
         <div class="drawer-block">
-          <h3>本仓库 Token 来源与周期</h3>
+          <h3>Repository Token Sources &amp; Timeline</h3>
           ${tokenBar}
           <div class="kv-list" style="margin-top:12px">
             ${agentLine}
-            <div class="kv-row"><span>仓库创建时间</span><b>${esc(fmtDate(repo.maintenance.first_commit_at))}</b></div>
-            <div class="kv-row"><span>最近提交</span><b>${esc(fmtDate(repo.maintenance.last_commit_at))}</b></div>
-            <div class="kv-row"><span>源文件数 / 提交数</span><b>${repo.code.files.toLocaleString('en-US')} / ${repo.code.commits.toLocaleString('en-US')}</b></div>
+            <div class="kv-row"><span>First commit</span><b>${esc(fmtDate(repo.maintenance.first_commit_at))}</b></div>
+            <div class="kv-row"><span>Latest commit</span><b>${esc(fmtDate(repo.maintenance.last_commit_at))}</b></div>
+            <div class="kv-row"><span>Source files / Commits</span><b>${repo.code.files.toLocaleString('en-US')} / ${repo.code.commits.toLocaleString('en-US')}</b></div>
           </div>
         </div>
       </div>`;
@@ -412,24 +412,24 @@ JS_PORTFOLIO = r"""
 
     // Topbar
     const selector = projects.length > 1
-      ? `<span class="project-select-wrap"><select class="project-select" id="project-select" aria-label="切换项目组">${projects.map(p => `<option value="${esc(p.id)}"${proj && p.id === proj.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+      ? `<span class="project-select-wrap"><select class="project-select" id="project-select" aria-label="Switch project group">${projects.map(p => `<option value="${esc(p.id)}"${proj && p.id === proj.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
       : `<span class="project-title">${esc(proj ? proj.name : 'AI-PoW')}</span>`;
 
     const statusRight = liveCfg
-      ? `<span class="live-pill"><span class="live-dot${state.liveError ? ' err' : ''}"></span><span>${state.liveError ? '刷新异常' : '实时监控'} · ${esc(fmtDate(state.data.generated_at))} ${esc(String(state.data.generated_at || '').slice(11, 16))}</span></span>
-         <button type="button" class="icon-btn" id="refresh-btn"${state.refreshing ? ' disabled' : ''}>${state.refreshing ? '刷新中' : '刷新'}</button>`
-      : `${state.data.demo ? '<span class="demo-tag">示例数据</span>' : ''}<span>更新于 ${esc(fmtDate(state.data.generated_at))}</span>`;
+      ? `<span class="live-pill"><span class="live-dot${state.liveError ? ' err' : ''}"></span><span>${state.liveError ? 'Sync failed' : 'Live'} · ${esc(fmtDate(state.data.generated_at))} ${esc(String(state.data.generated_at || '').slice(11, 16))} UTC</span></span>
+         <button type="button" class="icon-btn" id="refresh-btn"${state.refreshing ? ' disabled' : ''}>${state.refreshing ? 'Refreshing' : 'Refresh'}</button>`
+      : `${state.data.demo ? '<span class="demo-tag">Sample data</span>' : ''}<span>Updated ${esc(fmtDate(state.data.generated_at))}</span>`;
 
     $('#topbar-inner').innerHTML = `
       <div class="brand-group">
         <span class="mark" aria-hidden="true"><i></i><i></i></span>
         ${selector}
-        ${proj ? `<span class="meta-dot" aria-hidden="true"></span><span class="repo-count num">${proj.repo_count} 个仓库</span>` : ''}
+        ${proj ? `<span class="meta-dot" aria-hidden="true"></span><span class="repo-count num">${proj.repo_count} ${proj.repo_count === 1 ? 'repo' : 'repos'}</span>` : ''}
       </div>
       <div class="status-bar">${statusRight}</div>`;
 
     if (!proj) {
-      $('#main').innerHTML = `<div class="empty-state"><strong>暂无已配置的项目</strong><p>使用 <code>aipow project add laintas /path/to/repo</code> 添加仓库后生成视图。</p></div>`;
+      $('#main').innerHTML = `<div class="empty-state"><strong>No projects configured</strong><p>Run <code>aipow portfolio --dir ~/projects --scan-agents --html</code> to generate a report.</p></div>`;
       bindEvents();
       return;
     }
@@ -451,22 +451,22 @@ JS_PORTFOLIO = r"""
                 <span class="repo-name">${esc(repo.name)}</span>
               </div>
               <div class="repo-meta num">
-                <span>维护 ${esc(fmtSpanHuman(repo.maintenance.span_days))}</span>
+                <span>${esc(fmtSpanHuman(repo.maintenance.span_days))}</span>
                 <span>·</span>
                 <span>${repo.code.commits.toLocaleString('en-US')} commits</span>
                 ${tokPart ? '<span>·</span>' + tokPart : ''}
               </div>
             </div>
             <div class="code-col">
-              <div class="code-loc num">${esc(fmtLoc(repo.code.loc))}<small>行</small></div>
+              <div class="code-loc num">${esc(fmtLoc(repo.code.loc))}<small>LOC</small></div>
               <div class="code-churn num">+${esc(fmtLoc(repo.code.insertions))} / -${esc(fmtLoc(repo.code.deletions))}</div>
             </div>
             <div class="eff-col">
               <div class="eff-top">
                 <span class="eff-pct num">${eff.score_pct}%</span>
-                <span class="eff-parts num">扩展 ${eff.expansion_pct}% · 演进 ${eff.evolution_pct}% · 反复 ${eff.rework_pct}%</span>
+                <span class="eff-parts num">Exp ${eff.expansion_pct}% · Evo ${eff.evolution_pct}% · Rework ${eff.rework_pct}%</span>
               </div>
-              <div class="eff-bar" title="功能扩展 ${eff.expansion_pct}% / 正常演进 ${eff.evolution_pct}% / 反复修改 ${eff.rework_pct}%">
+              <div class="eff-bar" title="Feature expansion ${eff.expansion_pct}% / Normal evolution ${eff.evolution_pct}% / Rework ${eff.rework_pct}%">
                 <span class="eff-seg exp" style="width:${eff.expansion_pct}%"></span>
                 <span class="eff-seg evo" style="width:${eff.evolution_pct}%"></span>
                 <span class="eff-seg rew" style="width:${eff.rework_pct}%"></span>
@@ -475,12 +475,12 @@ JS_PORTFOLIO = r"""
           </button>
           <div class="repo-drawer${open ? ' open' : ''}">${open ? renderRepoDrawer(repo) : ''}</div>
         </div>`;
-    }).join('') : `<div class="empty-state"><strong>该项目组下暂无仓库</strong></div>`;
+    }).join('') : `<div class="empty-state"><strong>No repositories in this project group</strong></div>`;
 
     $('#main').innerHTML = `
-      <section class="hero" aria-label="项目核心指标">
+      <section class="hero" aria-label="Core project metrics">
         <div class="hero-tokens">
-          <h1 class="metric-heading">全项目 Token 消耗</h1>
+          <h1 class="metric-heading">Total Project Tokens</h1>
           <div class="token-trigger-wrap${isOpen ? ' open' : ''}" id="token-trigger-wrap">
             <button type="button" class="token-trigger" id="token-trigger" aria-expanded="${isOpen}" aria-controls="pie-popover">
               <span class="token-figure num">${esc(fmtTokens(totalTok))}</span>
@@ -489,54 +489,54 @@ JS_PORTFOLIO = r"""
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M8 2v6h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
             </button>
-            <div class="pie-popover" id="pie-popover" role="region" aria-label="Token 来源饼图">
+            <div class="pie-popover" id="pie-popover" role="region" aria-label="Token breakdown pie chart">
               ${renderPieCard(proj)}
             </div>
           </div>
           <div class="token-sub">
             <span class="token-exact num">${totalTok.toLocaleString('en-US')} tokens</span>
             <span class="meta-dot" aria-hidden="true"></span>
-            <span class="hover-hint">悬停或点击查看来源饼图</span>
+            <span class="hover-hint">Hover or click for breakdown</span>
           </div>
         </div>
 
         <div class="hero-maint">
           <div>
-            <h2 class="metric-heading">项目维护时间</h2>
-            <div class="maint-figure num">${proj.maintenance.span_days.toLocaleString('en-US')}<span class="maint-unit">天</span></div>
+            <h2 class="metric-heading">Maintenance Span</h2>
+            <div class="maint-figure num">${proj.maintenance.span_days.toLocaleString('en-US')}<span class="maint-unit">days</span></div>
             <div class="maint-human">${esc(fmtSpanHuman(proj.maintenance.span_days))}</div>
           </div>
           <div class="maint-range num">
-            ${esc(fmtDate(proj.maintenance.first_commit_at))} 至今 · 活跃 ${proj.maintenance.active_days.toLocaleString('en-US')} 天
+            Since ${esc(fmtDate(proj.maintenance.first_commit_at))} · ${proj.maintenance.active_days.toLocaleString('en-US')} active days
           </div>
         </div>
       </section>
 
-      <section class="repos-section" aria-label="各仓库代码量与有效度">
+      <section class="repos-section" aria-label="Repository code volume and effectiveness">
         <div class="repos-head">
           <div class="repos-title-group">
-            <h2>各仓库代码量与有效度</h2>
-            <span class="repos-summary num">总计 ${esc(fmtLoc(proj.code.loc))} 行 · 综合有效度 ${proj.effectiveness.score_pct}%</span>
+            <h2>Repositories</h2>
+            <span class="repos-summary num">${esc(fmtLoc(proj.code.loc))} LOC total · ${proj.effectiveness.score_pct}% effectiveness</span>
           </div>
-          <div class="sort-group" role="group" aria-label="排序方式">
-            <span class="sort-label">排序</span>
-            ${[['default','默认'],['tokens','Token'],['loc','代码量'],['eff','有效度']].map(([k, lbl]) =>
+          <div class="sort-group" role="group" aria-label="Sort repositories">
+            <span class="sort-label">Sort</span>
+            ${[['default','Default'],['tokens','Tokens'],['loc','LOC'],['eff','Effectiveness']].map(([k, lbl]) =>
               `<button type="button" class="sort-btn${state.sortBy === k ? ' active' : ''}" data-sort="${k}">${lbl}</button>`
             ).join('')}
           </div>
         </div>
 
         <div class="legend-strip">
-          <span class="legend-item"><i style="background:var(--exp)"></i>功能扩展</span>
-          <span class="legend-item"><i style="background:var(--evo)"></i>正常演进</span>
-          <span class="legend-item"><i style="background:var(--rew)"></i>反复修改</span>
+          <span class="legend-item"><i style="background:var(--exp)"></i>Feature expansion</span>
+          <span class="legend-item"><i style="background:var(--evo)"></i>Normal evolution</span>
+          <span class="legend-item"><i style="background:var(--rew)"></i>Rework</span>
         </div>
 
         <div class="repo-list">
           <div class="repo-cols">
-            <span>仓库 / 维护时长</span>
-            <span class="col-code">代码量（净量 / 累计）</span>
-            <span>有效度构成</span>
+            <span>Repository / Lifespan</span>
+            <span class="col-code">Code Volume (Net / Churn)</span>
+            <span>Effectiveness</span>
           </div>
           ${rowsHtml}
         </div>
@@ -736,7 +736,7 @@ def render_portfolio(snapshot, live=None):
     )
 
     return (
-        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
         f'<link rel="icon" href="{FAVICON}">'
@@ -744,8 +744,8 @@ def render_portfolio(snapshot, live=None):
         f"<style>{CSS}</style></head><body>"
         '<header class="topbar"><div class="wrap"><div class="topbar-inner" id="topbar-inner"></div></div></header>'
         '<main class="wrap" id="main"></main>'
-        '<noscript><div class="wrap"><p class="empty-state">请启用 JavaScript 查看统计面板，或通过 CLI 读取 JSON 数据。</p></div></noscript>'
-        '<footer class="wrap"><div class="foot"><span>AI-PoW</span><span>仅展示聚合指标 · 不含任何源码与私密路径</span></div></footer>'
+        '<noscript><div class="wrap"><p class="empty-state">Enable JavaScript to view the dashboard, or use the aipow CLI for JSON output.</p></div></noscript>'
+        '<footer class="wrap"><div class="foot"><span>AI-PoW</span><span>Aggregated metrics only · no source code or private paths</span></div></footer>'
         f'<script id="aipow-data" type="application/json">{payload}</script>'
         f'<script id="aipow-live" type="application/json">{live_json}</script>'
         f"<script>{JS_PORTFOLIO}</script></body></html>"

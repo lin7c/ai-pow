@@ -56,7 +56,7 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('.repo-row').count(), 4, '4 repos listed under Laintas');
     await page.locator('.repo-row').first().click();
     assert.equal(await page.locator('.repo-drawer.open').count(), 1, 'inline drawer expands');
-    assert.ok((await page.locator('.repo-drawer.open').textContent()).includes('功能扩展'), 'drawer shows breakdown');
+    assert.ok((await page.locator('.repo-drawer.open').textContent()).includes('Feature expansion'), 'drawer shows English breakdown');
     if (process.env.SCREENSHOT_DEFAULT) {
       await page.screenshot({path: process.env.SCREENSHOT_DEFAULT, fullPage: true});
     }

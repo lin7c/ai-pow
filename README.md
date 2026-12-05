@@ -40,17 +40,30 @@ python3 -m venv .venv
 python -m pip install "git+https://github.com/lin7c/ai-pow.git"
 ```
 
-### 1. Group repositories into a project
+### One-command generation (zero config needed)
+
+Point `aipow` at any folder containing your Git repositories and enable `--scan-agents` to auto-aggregate local Claude Code & Codex token logs alongside Git history:
+
+```bash
+# Offline zero-dependency single-file HTML
+aipow portfolio --dir ~/projects --name MyProduct --scan-agents --html --output ./pow.html --force
+
+# Or start a read-only live monitor server directly
+aipow serve --dir ~/projects --name MyProduct --scan-agents --host 127.0.0.1 --port 8765
+```
+
+### Multi-project config (optional)
 
 ```bash
 aipow project add Laintas /path/to/repo-a --name Core
 aipow project add Laintas /path/to/repo-b --name Web
 aipow project list
+aipow portfolio Laintas --scan-agents --html --output ./laintas-pow.html --force
 ```
 
-### 2. Record AI token & pre-commit work (optional per repo)
+### Record pre-commit AI work per repo (optional)
 
-Repositories without `aipow init` still report full Git maintenance duration, code volume, and Git-level expansion/evolution/rework. Initializing a repository fuses pre-commit AI edit survival and model token usage automatically:
+Repositories without `aipow init` still report full Git maintenance duration, code volume, and Git-level expansion/evolution/rework. Initializing a repository fuses pre-commit AI edit survival and `model.usage` events automatically:
 
 ```bash
 cd /path/to/repo-a
@@ -58,17 +71,11 @@ aipow init
 aipow claude          # or: aipow run -- your-agent
 ```
 
-### 3. Export offline HTML or run the live monitor server
+### Hardened server deployment
 
 ```bash
-# Offline zero-dependency single-file HTML
-aipow portfolio Laintas --html --output ./laintas-pow.html --force
-
-# Or ad-hoc without a config file
-aipow portfolio --repo /path/to/repo-a --repo /path/to/repo-b --name Laintas --html --output ./laintas-pow.html
-
-# Read-only live monitor server (put behind Nginx/Caddy HTTPS for public hosting)
-AIPOW_TOKEN="your-secret-token" aipow serve --host 127.0.0.1 --port 8765 --refresh 60
+# Put behind Nginx/Caddy HTTPS; optional Bearer/Basic auth via AIPOW_TOKEN
+AIPOW_TOKEN="your-secret-token" aipow serve --config /etc/ai-pow/projects.json --host 127.0.0.1 --port 8765 --refresh 300
 ```
 
 ## Verification & recording protocol

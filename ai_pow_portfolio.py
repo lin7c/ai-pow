@@ -1135,7 +1135,7 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
     if ws_total > 0:
         by_repo.append({
             "id": "workspace",
-            "name": "跨仓库会话",
+            "name": "Cross-repo sessions",
             "tokens": ws_total,
             "share": round(ws_total / total_tokens, 4) if total_tokens > 0 else 0.0,
         })
@@ -1145,7 +1145,7 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
         rest_tokens = sum(r["tokens"] for r in by_repo[5:])
         by_repo = top_repos + [{
             "id": "other-repos",
-            "name": f"其他 {len(by_repo) - 5} 个仓库",
+            "name": f"Other {len(by_repo) - 5} repos",
             "tokens": rest_tokens,
             "share": round(rest_tokens / total_tokens, 4) if total_tokens > 0 else 0.0,
         }]
@@ -1440,26 +1440,62 @@ def project_list(path=None):
     }
 
 
-def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None, adhoc_name=None, scan_agents=False):
+def discover_git_repos(directories):
+    """Find immediate child Git repositories (and the directory itself if it is one)."""
+    found = []
+    seen = set()
+    for raw in (directories or []):
+        base = Path(raw).expanduser().resolve()
+        if not base.is_dir():
+            continue
+        candidates = [base] if (base / ".git").exists() else sorted(base.iterdir(), key=lambda p: p.name.lower())
+        for cand in candidates:
+            if not cand.is_dir() or cand.name.startswith("."):
+                continue
+            if not (cand / ".git").exists():
+                continue
+            key = str(cand.resolve())
+            if key not in seen:
+                seen.add(key)
+                found.append(key)
+    return found
+
+
+def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None, adhoc_name=None,
+                               scan_agents=False, adhoc_dirs=None):
     """Build a complete, strictly sanitized multi-project snapshot."""
     projects = []
     active_id = None
 
-    if adhoc_repos:
-        pname = adhoc_name or (Path(adhoc_repos[0]).expanduser().resolve().name if len(adhoc_repos) == 1 else "Workspace")
+    discovered = discover_git_repos(adhoc_dirs)
+    combined_adhoc = list(adhoc_repos or []) + discovered
+
+    if combined_adhoc:
+        if adhoc_name:
+            pname = adhoc_name
+        elif adhoc_dirs and len(adhoc_dirs) == 1:
+            pname = Path(adhoc_dirs[0]).expanduser().resolve().name
+        elif len(combined_adhoc) == 1:
+            pname = Path(combined_adhoc[0]).expanduser().resolve().name
+        else:
+            pname = "Workspace"
         pid = _slugify(pname)
         repo_results = []
-        for item in adhoc_repos:
+        for item in combined_adhoc:
             alias = None
             rpath = item
             if "=" in item and not Path(item).exists():
                 alias, rpath = item.split("=", 1)
-            repo_results.append(collect_repo_metrics(rpath, display_name=alias))
+            try:
+                repo_results.append(collect_repo_metrics(rpath, display_name=alias))
+            except (ValueError, OSError):
+                continue
         ws_tokens = {}
         if scan_agents:
             known_roots = [r.get("_internal", {}).get("resolved_root") for r in repo_results]
             agent_by_cwd = scan_local_agent_tokens(True, known_roots=known_roots)
-            ws_tokens = _apply_agent_tokens(repo_results, agent_by_cwd)
+            ws_roots = [str(Path(d).expanduser().resolve()) for d in (adhoc_dirs or [])]
+            ws_tokens = _apply_agent_tokens(repo_results, agent_by_cwd, workspace_roots=ws_roots)
         projects.append(_aggregate_project(pid, pname, repo_results, workspace_tokens=ws_tokens))
         active_id = pid
     else:
