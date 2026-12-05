@@ -31,8 +31,8 @@ from urllib.parse import urlparse
 
 DEFAULT_CONFIG_PATH = Path.home() / ".config" / "ai-pow" / "projects.json"
 MAX_GIT_LOG_BYTES = 16 * 1024 * 1024
-MAX_BLOB_SCAN_BYTES = 48 * 1024 * 1024
-MAX_SINGLE_BLOB_BYTES = 512 * 1024
+MAX_BLOB_SCAN_BYTES = 64 * 1024 * 1024
+MAX_SINGLE_BLOB_BYTES = 2 * 1024 * 1024
 MAX_COMMITS_ANALYZED = 4000
 REWORK_WINDOW_SECONDS = 14 * 86400
 
@@ -359,8 +359,27 @@ def _analyze_git_churn(root):
         "--numstat",
         "--format=__C__%ct",
         "HEAD",
+        "--",
+        ".",
+        ":(glob,exclude)**/node_modules/**",
+        ":(glob,exclude)**/dist/**",
+        ":(glob,exclude)**/build/**",
+        ":(glob,exclude)**/backups/**",
+        ":(glob,exclude)**/vendor/**",
+        ":!*.lock",
+        ":!*lock.json",
+        ":!*.min.js",
+        ":!*.min.css",
+        ":!*.map",
+        ":!*.mp4",
+        ":!*.webm",
+        ":!*.zip",
+        ":!*.wasm",
+        ":!*.png",
+        ":!*.jpg",
+        ":!*.svg",
         limit=MAX_GIT_LOG_BYTES,
-        timeout=25,
+        timeout=45,
     )
     if not out:
         return {
