@@ -203,6 +203,56 @@ class PortfolioTests(unittest.TestCase):
             httpd.server_close()
             thread.join(timeout=3)
 
+    def test_agent_log_scanner_deduplicates_and_strips_paths(self):
+        repo = self._make_repo("svc")
+        (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-qm", "init")
+
+        claude_dir = self.base / "claude_logs" / "proj"
+        claude_dir.mkdir(parents=True)
+        # Streaming chunks for same message.id must count only final usage
+        (claude_dir / "s1.jsonl").write_text(
+            json.dumps({"cwd": str(repo), "message": {"id": "m1", "model": "claude-opus-4-7",
+                                                       "content": "SECRET_PROMPT_TEXT",
+                                                       "usage": {"input_tokens": 100, "output_tokens": 10}}}) + "\n"
+            + json.dumps({"cwd": str(repo), "message": {"id": "m1", "model": "claude-opus-4-7",
+                                                         "usage": {"input_tokens": 100, "cache_read_input_tokens": 900,
+                                                                   "cache_creation_input_tokens": 200, "output_tokens": 50}}}) + "\n",
+            encoding="utf-8",
+        )
+        codex_dir = self.base / "codex_logs" / "2026"
+        codex_dir.mkdir(parents=True)
+        (codex_dir / "c1.jsonl").write_text(
+            json.dumps({"type": "session_meta", "payload": {"cwd": str(self.base)}}) + "\n"
+            + json.dumps({"type": "turn_context", "payload": {"model": "gpt-5.3-codex"}}) + "\n"
+            + json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": {
+                "total_token_usage": {"input_tokens": 5000, "cached_input_tokens": 2000, "output_tokens": 500, "total_tokens": 5500}}}}) + "\n",
+            encoding="utf-8",
+        )
+        cfg = self.base / "cfg.json"
+        cfg.write_text(json.dumps({
+            "version": 1,
+            "default_project": "laintas",
+            "projects": {
+                "laintas": {
+                    "name": "Laintas",
+                    "workspace_roots": [str(self.base)],
+                    "agent_logs": {"claude_dirs": [str(claude_dir.parent)], "codex_dirs": [str(codex_dir.parent)]},
+                    "repos": [{"name": "SVC", "path": str(repo)}],
+                }
+            },
+        }), encoding="utf-8")
+
+        snap = portfolio.collect_portfolio_snapshot(config_path=cfg)
+        proj = snap["projects"][0]
+        # Claude final: 100 + 900 + 200 + 50 = 1250; Codex workspace: 5500; total = 6750
+        self.assertEqual(proj["tokens"]["total"], 6750)
+        self.assertEqual(proj["repos"][0]["tokens"]["total"], 1250)
+        raw_out = json.dumps(snap, ensure_ascii=False)
+        self.assertNotIn("SECRET_PROMPT_TEXT", raw_out)
+        self.assertNotIn(str(self.base), raw_out)
+
 
 if __name__ == "__main__":
     unittest.main()

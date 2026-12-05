@@ -1650,6 +1650,7 @@ def main(argv=None):
     port_cmd.add_argument("--repo", action="append", default=[], help="Ad-hoc repo path (or alias=/path)")
     port_cmd.add_argument("--name", help="Display name when using --repo")
     port_cmd.add_argument("--html", action="store_true", help="Render standalone offline HTML")
+    port_cmd.add_argument("--scan-agents", action="store_true", help="Also scan local Claude Code and Codex session token logs")
     port_cmd.add_argument("--output", help="Output file path for HTML or JSON")
     port_cmd.add_argument("--force", action="store_true", help="Overwrite existing output file")
 
@@ -1658,6 +1659,7 @@ def main(argv=None):
     srv_cmd.add_argument("--config", help="Portfolio config file path")
     srv_cmd.add_argument("--repo", action="append", default=[], help="Ad-hoc repo path (or alias=/path)")
     srv_cmd.add_argument("--name", help="Display name when using --repo")
+    srv_cmd.add_argument("--scan-agents", action="store_true", help="Also scan local Claude Code and Codex session token logs")
     srv_cmd.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1)")
     srv_cmd.add_argument("--port", type=int, default=8765, help="Listen port (default 8765)")
     srv_cmd.add_argument("--refresh", type=int, default=60, help="Background refresh interval in seconds")
@@ -1684,6 +1686,7 @@ def main(argv=None):
             snap = collect_portfolio_snapshot(
                 config_path=args.config, project=args.project,
                 adhoc_repos=args.repo or None, adhoc_name=args.name,
+                scan_agents=args.scan_agents,
             )
             if args.html or (args.output and args.output.endswith(".html")):
                 html = render_portfolio(snap)
@@ -1717,6 +1720,7 @@ def main(argv=None):
                 return collect_portfolio_snapshot(
                     config_path=args.config, project=args.project,
                     adhoc_repos=args.repo or None, adhoc_name=args.name,
+                    scan_agents=args.scan_agents,
                 )
             httpd = make_monitor_server(
                 _loader, host=args.host, port=args.port,

@@ -36,6 +36,9 @@ MAX_SINGLE_BLOB_BYTES = 512 * 1024
 MAX_COMMITS_ANALYZED = 4000
 REWORK_WINDOW_SECONDS = 14 * 86400
 
+_AGENT_FILE_CACHE = {}
+_AGENT_CACHE_LOCK = threading.Lock()
+
 IGNORED_DIRS = frozenset({
     ".git", ".ai-pow", ".laintas", ".claude", ".codex", ".venv", "venv",
     "node_modules", "vendor", "dist", "build", "out", "target", "coverage",
@@ -686,12 +689,202 @@ def collect_repo_metrics(repo_path, display_name=None):
             "first_ts": maint["first_ts"],
             "last_ts": maint["last_ts"],
             "raw_sources": aipow["tokens_by_source"],
+            "has_sqlite_tokens": aipow["tokens_total"] > 0,
+            "resolved_root": str(root),
             "weight_lines": max(1, loc_info["loc"], churn["insertions"] + churn["deletions"]),
         },
     }
 
 
-def _aggregate_project(project_id, project_name, repo_results):
+def _parse_claude_jsonl(file_path):
+    """Extract numeric token totals per (cwd, model) from a Claude Code JSONL transcript.
+
+    Deduplicates streaming chunks by message.id so each assistant turn is counted once.
+    Never retains prompts, replies, or file contents.
+    """
+    msg_final = {}  # msg_id -> (cwd, model_label, tokens)
+    fallback_totals = defaultdict(Counter)
+    last_cwd = ""
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if '"usage"' not in line and '"cwd"' not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                cwd = obj.get("cwd")
+                if isinstance(cwd, str) and cwd:
+                    last_cwd = cwd
+                msg = obj.get("message")
+                if not isinstance(msg, dict):
+                    continue
+                usage = msg.get("usage")
+                if not isinstance(usage, dict):
+                    continue
+                inp = int(usage.get("input_tokens") or 0)
+                c_create = int(usage.get("cache_creation_input_tokens") or 0)
+                c_read = int(usage.get("cache_read_input_tokens") or 0)
+                out = int(usage.get("output_tokens") or 0)
+                tok = max(0, inp + c_create + c_read + out)
+                if tok <= 0:
+                    continue
+                label = normalize_model_label(msg.get("model"), "Claude Code")
+                mid = msg.get("id")
+                eff_cwd = cwd if isinstance(cwd, str) and cwd else last_cwd
+                if isinstance(mid, str) and mid:
+                    msg_final[mid] = (eff_cwd, label, tok)
+                else:
+                    fallback_totals[eff_cwd][label] += tok
+    except OSError:
+        return {}
+    out_map = defaultdict(Counter)
+    for eff_cwd, label, tok in msg_final.values():
+        out_map[eff_cwd][label] += tok
+    for eff_cwd, counts in fallback_totals.items():
+        out_map[eff_cwd].update(counts)
+    return {k: dict(v) for k, v in out_map.items()}
+
+
+def _parse_codex_jsonl(file_path):
+    """Extract numeric token totals per (cwd, model) from a Codex CLI session JSONL.
+
+    Uses incremental deltas of total_token_usage (never double-counting cached/reasoning subsets).
+    Never retains prompts, replies, or file contents.
+    """
+    cwd = ""
+    model = "Codex"
+    prev_total = 0
+    out_map = defaultdict(Counter)
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if '"session_meta"' not in line and '"turn_context"' not in line and '"token_count"' not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                etype = obj.get("type")
+                payload = obj.get("payload") or {}
+                if etype == "session_meta":
+                    c = payload.get("cwd")
+                    if isinstance(c, str) and c:
+                        cwd = c
+                elif etype == "turn_context":
+                    m = payload.get("model")
+                    if isinstance(m, str) and m:
+                        model = normalize_model_label(m, "Codex")
+                elif etype == "event_msg" and payload.get("type") == "token_count":
+                    info = payload.get("info")
+                    if not isinstance(info, dict):
+                        continue
+                    tu = info.get("total_token_usage")
+                    if not isinstance(tu, dict):
+                        continue
+                    inp = int(tu.get("input_tokens") or 0)
+                    out = int(tu.get("output_tokens") or 0)
+                    cw = int(tu.get("cache_write_input_tokens") or 0)
+                    cur_total = max(int(tu.get("total_tokens") or 0), inp + out + cw)
+                    if cur_total > prev_total:
+                        delta = cur_total - prev_total
+                        out_map[cwd][model] += delta
+                        prev_total = cur_total
+    except OSError:
+        return {}
+    return {k: dict(v) for k, v in out_map.items()}
+
+
+def _cached_parse_agent_file(file_path, parser):
+    try:
+        st = os.stat(file_path)
+    except OSError:
+        return {}
+    key = str(file_path)
+    sig = (st.st_mtime_ns, st.st_size)
+    with _AGENT_CACHE_LOCK:
+        cached = _AGENT_FILE_CACHE.get(key)
+        if cached and cached[0] == sig:
+            return cached[1]
+    parsed = parser(file_path)
+    with _AGENT_CACHE_LOCK:
+        if len(_AGENT_FILE_CACHE) > 4096:
+            _AGENT_FILE_CACHE.clear()
+        _AGENT_FILE_CACHE[key] = (sig, parsed)
+    return parsed
+
+
+def scan_local_agent_tokens(agent_logs_cfg=True):
+    """Scan local Claude Code & Codex CLI session logs (incrementally cached) for token totals per cwd."""
+    if not agent_logs_cfg:
+        return {}
+    home = Path.home()
+    if isinstance(agent_logs_cfg, dict):
+        claude_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("claude_dirs") or [])]
+        codex_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("codex_dirs") or [])]
+    else:
+        claude_dirs = [home / ".claude" / "projects"]
+        codex_dirs = [home / ".codex" / "sessions"]
+
+    by_cwd = defaultdict(Counter)
+    for base in claude_dirs:
+        if not base.is_dir():
+            continue
+        for f in base.rglob("*.jsonl"):
+            for cwd, models in _cached_parse_agent_file(f, _parse_claude_jsonl).items():
+                by_cwd[cwd].update(models)
+    for base in codex_dirs:
+        if not base.is_dir():
+            continue
+        for f in base.rglob("*.jsonl"):
+            for cwd, models in _cached_parse_agent_file(f, _parse_codex_jsonl).items():
+                by_cwd[cwd].update(models)
+    return {k: dict(v) for k, v in by_cwd.items()}
+
+
+def _apply_agent_tokens(repo_results, agent_by_cwd, workspace_roots=None):
+    """Attribute local agent transcript tokens to matching repos (and optionally workspace root)."""
+    if not agent_by_cwd:
+        return {}
+    # Match longest repo path first so /root/Helpwo-Desktop beats /root/Helpwo
+    indexed = []
+    for repo in repo_results:
+        rpath = (repo.get("_internal") or {}).get("resolved_root")
+        if rpath:
+            indexed.append((str(rpath).rstrip("/"), repo))
+    indexed.sort(key=lambda pair: -len(pair[0]))
+
+    ws_norms = {str(Path(w).expanduser().resolve()).rstrip("/") for w in (workspace_roots or []) if w}
+    unassigned = Counter()
+
+    for raw_cwd, model_counts in agent_by_cwd.items():
+        if not raw_cwd:
+            continue
+        norm_cwd = str(raw_cwd).rstrip("/")
+        matched_repo = None
+        for rpath, repo in indexed:
+            if norm_cwd == rpath or norm_cwd.startswith(rpath + "/"):
+                matched_repo = repo
+                break
+        if matched_repo is not None:
+            internal = matched_repo.setdefault("_internal", {})
+            # Only merge transcript tokens when repo does not already track its own SQLite tokens
+            if not internal.get("has_sqlite_tokens"):
+                raw_src = Counter(internal.get("raw_sources") or {})
+                raw_src.update(model_counts)
+                internal["raw_sources"] = dict(raw_src)
+                total = sum(raw_src.values())
+                matched_repo["tokens"] = {
+                    "total": int(total),
+                    "by_source": _format_source_breakdown(raw_src, total),
+                }
+        elif norm_cwd in ws_norms:
+            unassigned.update(model_counts)
+    return dict(unassigned)
+
+
+def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=None):
     """Aggregate multiple sanitized repo results into one project group."""
     source_totals = Counter()
     total_tokens = 0
@@ -735,6 +928,14 @@ def _aggregate_project(project_id, project_name, repo_results):
             total_weight += w
         clean_repos.append(repo)
 
+    ws_total = 0
+    for label, count in (workspace_tokens or {}).items():
+        c = int(count)
+        if c > 0:
+            source_totals[label] += c
+            ws_total += c
+    total_tokens += ws_total
+
     now_ts = int(time.time())
     first_ts = min(first_ts_list) if first_ts_list else None
     last_ts = max(last_ts_list) if last_ts_list else None
@@ -750,6 +951,14 @@ def _aggregate_project(project_id, project_name, repo_results):
                 "tokens": t,
                 "share": round(t / total_tokens, 4) if total_tokens > 0 else 0.0,
             })
+    if ws_total > 0:
+        by_repo.append({
+            "id": "workspace",
+            "name": "跨仓库会话",
+            "tokens": ws_total,
+            "share": round(ws_total / total_tokens, 4) if total_tokens > 0 else 0.0,
+        })
+        by_repo.sort(key=lambda r: -r["tokens"])
 
     if total_weight > 0:
         avg_exp, avg_evo, avg_rew = _normalize_percentages((weighted_exp, weighted_evo, weighted_rew))
@@ -1038,7 +1247,7 @@ def project_list(path=None):
     }
 
 
-def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None, adhoc_name=None):
+def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None, adhoc_name=None, scan_agents=False):
     """Build a complete, strictly sanitized multi-project snapshot."""
     projects = []
     active_id = None
@@ -1053,7 +1262,11 @@ def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None,
             if "=" in item and not Path(item).exists():
                 alias, rpath = item.split("=", 1)
             repo_results.append(collect_repo_metrics(rpath, display_name=alias))
-        projects.append(_aggregate_project(pid, pname, repo_results))
+        ws_tokens = {}
+        if scan_agents:
+            agent_by_cwd = scan_local_agent_tokens(True)
+            ws_tokens = _apply_agent_tokens(repo_results, agent_by_cwd)
+        projects.append(_aggregate_project(pid, pname, repo_results, workspace_tokens=ws_tokens))
         active_id = pid
     else:
         cfg = load_config(config_path)
@@ -1068,6 +1281,9 @@ def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None,
             selected = list(all_projects.items())
             active_id = cfg.get("default_project") or (selected[0][0] if selected else None)
 
+        global_agent_cfg = cfg.get("agent_logs") if cfg.get("agent_logs") is not None else (True if scan_agents else False)
+        agent_cache_by_key = {}
+
         for pid, proj in selected:
             repo_results = []
             for entry in proj.get("repos") or []:
@@ -1078,7 +1294,18 @@ def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None,
                     repo_results.append(collect_repo_metrics(rpath, display_name=entry.get("name")))
                 except (ValueError, OSError):
                     continue
-            projects.append(_aggregate_project(pid, proj.get("name") or pid, repo_results))
+            p_agent_cfg = proj.get("agent_logs") if proj.get("agent_logs") is not None else global_agent_cfg
+            ws_tokens = {}
+            if p_agent_cfg:
+                cache_key = json.dumps(p_agent_cfg, sort_keys=True)
+                if cache_key not in agent_cache_by_key:
+                    agent_cache_by_key[cache_key] = scan_local_agent_tokens(p_agent_cfg)
+                ws_tokens = _apply_agent_tokens(
+                    repo_results,
+                    agent_cache_by_key[cache_key],
+                    workspace_roots=proj.get("workspace_roots"),
+                )
+            projects.append(_aggregate_project(pid, proj.get("name") or pid, repo_results, workspace_tokens=ws_tokens))
 
     return sanitize_snapshot({
         "generated_at": _now_iso(),
