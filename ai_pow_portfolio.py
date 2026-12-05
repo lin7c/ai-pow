@@ -38,6 +38,8 @@ REWORK_WINDOW_SECONDS = 14 * 86400
 
 _AGENT_FILE_CACHE = {}
 _AGENT_CACHE_LOCK = threading.Lock()
+_GIT_REPO_CACHE = {}
+_GIT_CACHE_LOCK = threading.Lock()
 
 IGNORED_DIRS = frozenset({
     ".git", ".ai-pow", ".laintas", ".claude", ".codex", ".venv", "venv",
@@ -352,6 +354,7 @@ def _analyze_git_churn(root):
         root,
         "log",
         "--no-merges",
+        "--no-renames",
         f"-n{MAX_COMMITS_ANALYZED}",
         "--numstat",
         "--format=__C__%ct",
@@ -607,9 +610,26 @@ def collect_repo_metrics(repo_path, display_name=None):
     name = (display_name or root.name or "repo").strip()[:64]
     repo_id = _slugify(name)
 
-    maint = _analyze_git_maintenance(root)
-    loc_info = _analyze_git_loc(root)
-    churn = _analyze_git_churn(root)
+    head_out = _run_git(root, "rev-parse", "HEAD", limit=128, timeout=5)
+    head_sha = head_out.decode("ascii", "ignore").strip() if head_out else ""
+    cache_key = str(root)
+    cached_git = None
+    if head_sha:
+        with _GIT_CACHE_LOCK:
+            hit = _GIT_REPO_CACHE.get(cache_key)
+            if hit and hit[0] == head_sha:
+                cached_git = hit[1]
+    if cached_git is not None:
+        maint, loc_info, churn = cached_git
+    else:
+        maint = _analyze_git_maintenance(root)
+        loc_info = _analyze_git_loc(root)
+        churn = _analyze_git_churn(root)
+        if head_sha:
+            with _GIT_CACHE_LOCK:
+                if len(_GIT_REPO_CACHE) > 256:
+                    _GIT_REPO_CACHE.clear()
+                _GIT_REPO_CACHE[cache_key] = (head_sha, (maint, loc_info, churn))
     aipow = _read_aipow_store(git_dir)
 
     git_total = churn["expansion_lines"] + churn["evolution_lines"] + churn["rework_lines"]
@@ -706,9 +726,9 @@ def _parse_claude_jsonl(file_path):
     fallback_totals = defaultdict(Counter)
     last_cwd = ""
     try:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as fh:
+        with open(file_path, "rb") as fh:
             for line in fh:
-                if '"usage"' not in line and '"cwd"' not in line:
+                if b'"usage"' not in line:
                     continue
                 try:
                     obj = json.loads(line)
@@ -758,9 +778,11 @@ def _parse_codex_jsonl(file_path):
     prev_total = 0
     out_map = defaultdict(Counter)
     try:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as fh:
+        with open(file_path, "rb") as fh:
             for line in fh:
-                if '"session_meta"' not in line and '"turn_context"' not in line and '"token_count"' not in line:
+                if len(line) > 65536:
+                    continue
+                if b'"token_count"' not in line and b'"session_meta"' not in line and b'"turn_context"' not in line:
                     continue
                 try:
                     obj = json.loads(line)
@@ -959,6 +981,15 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
             "share": round(ws_total / total_tokens, 4) if total_tokens > 0 else 0.0,
         })
         by_repo.sort(key=lambda r: -r["tokens"])
+    if len(by_repo) > 6:
+        top_repos = by_repo[:5]
+        rest_tokens = sum(r["tokens"] for r in by_repo[5:])
+        by_repo = top_repos + [{
+            "id": "other-repos",
+            "name": f"其他 {len(by_repo) - 5} 个仓库",
+            "tokens": rest_tokens,
+            "share": round(rest_tokens / total_tokens, 4) if total_tokens > 0 else 0.0,
+        }]
 
     if total_weight > 0:
         avg_exp, avg_evo, avg_rew = _normalize_percentages((weighted_exp, weighted_evo, weighted_rew))
