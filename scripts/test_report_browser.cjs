@@ -42,7 +42,10 @@ const {chromium} = require('playwright');
       await page.screenshot({path: process.env.SCREENSHOT_HOVER, fullPage: true});
     }
 
-    // Switch pie tab to By Repo
+    // Switch pie tab to By Agent, then By Repo
+    await pop.locator('[data-pie-mode="agent"]').click();
+    assert.ok((await pop.textContent()).includes('Claude Code'), 'agent tab shows agent shares');
+    assert.ok((await pop.textContent()).includes('Laintas CLI'), 'agent tab shows Laintas CLI');
     await pop.locator('[data-pie-mode="repo"]').click();
     assert.ok((await pop.textContent()).includes('Helpwo'), 'repo tab shows repo shares');
     // Dismiss via Escape

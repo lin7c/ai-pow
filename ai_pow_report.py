@@ -285,6 +285,9 @@ JS_PORTFOLIO = r"""
 
   function pieItems(proj) {
     if (!proj) return [];
+    if (state.pieMode === 'agent') {
+      return (proj.tokens.by_agent || []).map(a => ({label: a.label, tokens: a.tokens, share: a.share}));
+    }
     if (state.pieMode === 'repo') {
       return (proj.tokens.by_repo || []).map(r => ({label: r.name, tokens: r.tokens, share: r.share}));
     }
@@ -316,7 +319,7 @@ JS_PORTFOLIO = r"""
     const total = proj ? Number(proj.tokens.total || 0) : 0;
     const focus = state.pieFocusIdx >= 0 && items[state.pieFocusIdx] ? items[state.pieFocusIdx] : null;
     const centerMain = focus ? (focus.share * 100).toFixed(1).replace(/\.0$/, '') + '%' : fmtTokens(total);
-    const centerSub = focus ? focus.label : (state.pieMode === 'repo' ? '按仓库' : '按模型来源');
+    const centerSub = focus ? focus.label : (state.pieMode === 'agent' ? '按 Agent' : state.pieMode === 'repo' ? '按仓库' : '按模型');
 
     const body = items.length ? `
       <div class="pie-body">
@@ -343,8 +346,9 @@ JS_PORTFOLIO = r"""
         <div class="pie-head">
           <span class="pie-title">Token 来源分布</span>
           <div class="seg-tabs" role="tablist" aria-label="Token 统计维度">
-            <button type="button" class="seg-tab${state.pieMode === 'source' ? ' active' : ''}" data-pie-mode="source" role="tab" aria-selected="${state.pieMode === 'source'}">按模型来源</button>
-            <button type="button" class="seg-tab${state.pieMode === 'repo' ? ' active' : ''}" data-pie-mode="repo" role="tab" aria-selected="${state.pieMode === 'repo'}">按仓库占比</button>
+            <button type="button" class="seg-tab${state.pieMode === 'source' ? ' active' : ''}" data-pie-mode="source" role="tab" aria-selected="${state.pieMode === 'source'}">按模型</button>
+            <button type="button" class="seg-tab${state.pieMode === 'agent' ? ' active' : ''}" data-pie-mode="agent" role="tab" aria-selected="${state.pieMode === 'agent'}">按 Agent</button>
+            <button type="button" class="seg-tab${state.pieMode === 'repo' ? ' active' : ''}" data-pie-mode="repo" role="tab" aria-selected="${state.pieMode === 'repo'}">按仓库</button>
           </div>
         </div>
         ${body}
@@ -363,9 +367,13 @@ JS_PORTFOLIO = r"""
     const eff = repo.effectiveness;
     const rd = eff.rework_detail || {};
     const srcs = repo.tokens.by_source || [];
+    const agents = repo.tokens.by_agent || [];
     const basisText = eff.basis === 'git+aipow'
       ? `Git + AI-PoW 双轨（已封存 ${eff.ai_pow_commits} 次迭代）`
       : 'Git 提交历史';
+    const agentLine = agents.length
+      ? `<div class="kv-row"><span>Agent 来源</span><b>${agents.map(a => `${esc(a.label)} ${Math.round(a.share * 100)}%`).join(' · ')}</b></div>`
+      : '';
     const tokenBar = srcs.length
       ? `<div class="mini-stack">${srcs.map((s, i) => `<span style="width:${(s.share * 100).toFixed(2)}%;background:${COLORS[i % COLORS.length]}"></span>`).join('')}</div>
          <div class="mini-legend">${srcs.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.label)} ${(s.share * 100).toFixed(0)}%</span>`).join('')}</div>`
@@ -388,6 +396,7 @@ JS_PORTFOLIO = r"""
           <h3>本仓库 Token 来源与周期</h3>
           ${tokenBar}
           <div class="kv-list" style="margin-top:12px">
+            ${agentLine}
             <div class="kv-row"><span>仓库创建时间</span><b>${esc(fmtDate(repo.maintenance.first_commit_at))}</b></div>
             <div class="kv-row"><span>最近提交</span><b>${esc(fmtDate(repo.maintenance.last_commit_at))}</b></div>
             <div class="kv-row"><span>源文件数 / 提交数</span><b>${repo.code.files.toLocaleString('en-US')} / ${repo.code.commits.toLocaleString('en-US')}</b></div>

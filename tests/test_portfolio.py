@@ -254,6 +254,12 @@ class PortfolioTests(unittest.TestCase):
         sources = {s["label"]: s["tokens"] for s in proj["repos"][0]["tokens"]["by_source"]}
         self.assertEqual(sources["GPT-5.3 Codex"], 5500)
         self.assertEqual(sources["Claude Opus 4.7"], 1250)
+        agents = {a["label"]: a["tokens"] for a in proj["tokens"]["by_agent"]}
+        self.assertEqual(agents["Codex"], 5500)
+        self.assertEqual(agents["Claude Code"], 1250)
+        repo_agents = {a["label"]: a["tokens"] for a in proj["repos"][0]["tokens"]["by_agent"]}
+        self.assertEqual(repo_agents["Codex"], 5500)
+        self.assertEqual(repo_agents["Claude Code"], 1250)
         raw_out = json.dumps(snap, ensure_ascii=False)
         self.assertNotIn("SECRET_PROMPT_TEXT", raw_out)
         self.assertNotIn(str(self.base), raw_out)

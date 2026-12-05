@@ -28,6 +28,11 @@ def build_demo_snapshot():
                         {"label": "Gemini 2.5 Pro", "tokens": 199344769, "share": 0.14},
                         {"label": "DeepSeek R1", "tokens": 85433472, "share": 0.06},
                     ],
+                    "by_agent": [
+                        {"label": "Claude Code", "tokens": 740423426, "share": 0.52},
+                        {"label": "Codex", "tokens": 412928449, "share": 0.29},
+                        {"label": "Laintas CLI", "tokens": 270539329, "share": 0.19},
+                    ],
                     "by_repo": [
                         {"id": "helpwo", "name": "Helpwo", "tokens": 612273218, "share": 0.43},
                         {"id": "laintas-cli", "name": "laintas-cli", "tokens": 484123009, "share": 0.34},
@@ -85,6 +90,11 @@ def build_demo_snapshot():
                                 {"label": "Claude Opus 4.6", "tokens": 355118466, "share": 0.58},
                                 {"label": "GPT-5.3 Codex", "tokens": 159191037, "share": 0.26},
                                 {"label": "Gemini 2.5 Pro", "tokens": 97963715, "share": 0.16},
+                            ],
+                            "by_agent": [
+                                {"label": "Claude Code", "tokens": 336750270, "share": 0.55},
+                                {"label": "Codex", "tokens": 183681965, "share": 0.30},
+                                {"label": "Laintas CLI", "tokens": 91840983, "share": 0.15},
                             ],
                         },
                     },
@@ -199,6 +209,10 @@ def build_demo_snapshot():
                     "by_source": [
                         {"label": "Gemini 2.5 Pro", "tokens": 57852000, "share": 0.60},
                         {"label": "Claude Sonnet 4.5", "tokens": 38568000, "share": 0.40},
+                    ],
+                    "by_agent": [
+                        {"label": "Laintas CLI", "tokens": 57852000, "share": 0.60},
+                        {"label": "Claude Code", "tokens": 38568000, "share": 0.40},
                     ],
                     "by_repo": [
                         {"id": "granite-quant", "name": "granite-quant", "tokens": 64280000, "share": 0.6667},

@@ -169,6 +169,31 @@ def _resolve_git_root_and_dir(path):
     return root, git_dir
 
 
+def normalize_agent_label(source):
+    """Map raw recorder/adapter source names into clean Agent names (Claude Code, Codex, Laintas CLI, etc.)."""
+    raw = str(source or "").strip()
+    low = raw.lower().replace("_", "-")
+    if not low or low in {"generic", "unknown", "other"}:
+        return "Other Agent"
+    if "claude" in low:
+        return "Claude Code"
+    if "codex" in low:
+        return "Codex"
+    if "laintas" in low:
+        return "Laintas CLI"
+    if "opencode" in low:
+        return "OpenCode"
+    if "gemini" in low:
+        return "Gemini CLI"
+    if "antigravity" in low:
+        return "Antigravity"
+    if "cursor" in low:
+        return "Cursor"
+    if "aider" in low:
+        return "Aider"
+    return raw.replace("-", " ").replace("_", " ").title()[:40]
+
+
 def normalize_model_label(model_name, source=None):
     """Turn raw provider model IDs into clean, readable labels for the Token Source chart."""
     raw = str(model_name or "").strip()
@@ -494,6 +519,7 @@ def _read_aipow_store(git_dir):
         "has_store": False,
         "tokens_total": 0,
         "tokens_by_source": {},
+        "tokens_by_agent": {},
         "ai_pow_commits": 0,
         "operations": 0,
         "retained": 0,
@@ -509,7 +535,9 @@ def _read_aipow_store(git_dir):
     try:
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         tokens_by_source = Counter()
+        tokens_by_agent = Counter()
         text_tokens_by_source = Counter()
+        text_tokens_by_agent = Counter()
         tokens_total = 0
         text_tokens_total = 0
         overwritten = 0
@@ -531,13 +559,17 @@ def _read_aipow_store(git_dir):
                     tok = max(0, int(inp) + int(out) + int(cw))
                     if tok > 0:
                         label = normalize_model_label(data.get("model"), ev.get("source"))
+                        agent = normalize_agent_label(ev.get("source"))
                         tokens_by_source[label] += tok
+                        tokens_by_agent[agent] += tok
                         tokens_total += tok
                 elif kind in {"human.message", "assistant.visible"}:
                     tok = int(data.get("tokens") or 0)
                     if tok > 0:
                         label = normalize_model_label("", ev.get("source") or "Session text")
+                        agent = normalize_agent_label(ev.get("source"))
                         text_tokens_by_source[label] += tok
+                        text_tokens_by_agent[agent] += tok
                         text_tokens_total += tok
                 elif kind == "file.observed":
                     if "units_before" not in data or "units_after" not in data:
@@ -582,16 +614,19 @@ def _read_aipow_store(git_dir):
                         if tok > 0:
                             label = normalize_model_label(model_name)
                             tokens_by_source[label] += tok
+                            tokens_by_agent["Other Agent"] += tok
                             tokens_total += tok
 
         if tokens_total == 0 and text_tokens_total > 0:
             tokens_by_source = text_tokens_by_source
+            tokens_by_agent = text_tokens_by_agent
             tokens_total = text_tokens_total
 
         return {
             "has_store": True,
             "tokens_total": tokens_total,
             "tokens_by_source": dict(tokens_by_source),
+            "tokens_by_agent": dict(tokens_by_agent),
             "ai_pow_commits": ai_commits,
             "operations": operations,
             "retained": retained,
@@ -723,11 +758,13 @@ def collect_repo_metrics(repo_path, display_name=None):
         "tokens": {
             "total": int(aipow["tokens_total"]),
             "by_source": _format_source_breakdown(aipow["tokens_by_source"], aipow["tokens_total"]),
+            "by_agent": _format_source_breakdown(aipow["tokens_by_agent"], aipow["tokens_total"]),
         },
         "_internal": {
             "first_ts": maint["first_ts"],
             "last_ts": maint["last_ts"],
             "raw_sources": aipow["tokens_by_source"],
+            "raw_agents": aipow["tokens_by_agent"],
             "has_sqlite_tokens": aipow["tokens_total"] > 0,
             "resolved_root": str(root),
             "weight_lines": max(1, loc_info["loc"], churn["insertions"] + churn["deletions"]),
@@ -943,26 +980,36 @@ def scan_local_agent_tokens(agent_logs_cfg=True, known_roots=()):
     sorted_roots = sorted({str(r).rstrip("/") for r in known_roots if r}, key=lambda s: -len(s))
     root_patterns = tuple((r, r.encode("utf-8")) for r in sorted_roots)
 
-    by_cwd = defaultdict(Counter)
+    by_cwd_models = defaultdict(Counter)
+    by_cwd_agents = defaultdict(Counter)
     for base in claude_dirs:
         if not base.is_dir():
             continue
         for f in base.rglob("*.jsonl"):
             for cwd, models in _cached_parse_agent_file(f, _parse_claude_jsonl, root_patterns).items():
-                by_cwd[cwd].update(models)
+                by_cwd_models[cwd].update(models)
+                by_cwd_agents[cwd]["Claude Code"] += sum(models.values())
     for base in codex_dirs:
         if not base.is_dir():
             continue
         for f in base.rglob("*.jsonl"):
             for cwd, models in _cached_parse_agent_file(f, _parse_codex_jsonl, root_patterns).items():
-                by_cwd[cwd].update(models)
-    return {k: dict(v) for k, v in by_cwd.items()}
+                by_cwd_models[cwd].update(models)
+                by_cwd_agents[cwd]["Codex"] += sum(models.values())
+    return {
+        "models": {k: dict(v) for k, v in by_cwd_models.items()},
+        "agents": {k: dict(v) for k, v in by_cwd_agents.items()},
+    }
 
 
-def _apply_agent_tokens(repo_results, agent_by_cwd, workspace_roots=None):
-    """Attribute local agent transcript tokens to matching repos (and optionally workspace root)."""
-    if not agent_by_cwd:
-        return {}
+def _apply_agent_tokens(repo_results, agent_scan, workspace_roots=None):
+    """Attribute local agent transcript tokens (models + agents) to matching repos."""
+    if not agent_scan:
+        return {"models": {}, "agents": {}}
+    models_by_cwd = agent_scan.get("models") or {}
+    agents_by_cwd = agent_scan.get("agents") or {}
+    if not models_by_cwd and not agents_by_cwd:
+        return {"models": {}, "agents": {}}
     # Match longest repo path first so /root/Helpwo-Desktop beats /root/Helpwo
     indexed = []
     for repo in repo_results:
@@ -972,11 +1019,15 @@ def _apply_agent_tokens(repo_results, agent_by_cwd, workspace_roots=None):
     indexed.sort(key=lambda pair: -len(pair[0]))
 
     ws_norms = {str(Path(w).expanduser().resolve()).rstrip("/") for w in (workspace_roots or []) if w}
-    unassigned = Counter()
+    unassigned_models = Counter()
+    unassigned_agents = Counter()
 
-    for raw_cwd, model_counts in agent_by_cwd.items():
+    all_cwds = set(models_by_cwd.keys()) | set(agents_by_cwd.keys())
+    for raw_cwd in all_cwds:
         if not raw_cwd:
             continue
+        model_counts = models_by_cwd.get(raw_cwd) or {}
+        agent_counts = agents_by_cwd.get(raw_cwd) or {}
         norm_cwd = str(raw_cwd).rstrip("/")
         matched_repo = None
         for rpath, repo in indexed:
@@ -989,20 +1040,26 @@ def _apply_agent_tokens(repo_results, agent_by_cwd, workspace_roots=None):
             if not internal.get("has_sqlite_tokens"):
                 raw_src = Counter(internal.get("raw_sources") or {})
                 raw_src.update(model_counts)
+                raw_agt = Counter(internal.get("raw_agents") or {})
+                raw_agt.update(agent_counts)
                 internal["raw_sources"] = dict(raw_src)
+                internal["raw_agents"] = dict(raw_agt)
                 total = sum(raw_src.values())
                 matched_repo["tokens"] = {
                     "total": int(total),
                     "by_source": _format_source_breakdown(raw_src, total),
+                    "by_agent": _format_source_breakdown(raw_agt, total),
                 }
         elif norm_cwd in ws_norms:
-            unassigned.update(model_counts)
-    return dict(unassigned)
+            unassigned_models.update(model_counts)
+            unassigned_agents.update(agent_counts)
+    return {"models": dict(unassigned_models), "agents": dict(unassigned_agents)}
 
 
 def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=None):
     """Aggregate multiple sanitized repo results into one project group."""
     source_totals = Counter()
+    agent_totals = Counter()
     total_tokens = 0
     first_ts_list = []
     last_ts_list = []
@@ -1027,6 +1084,8 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
             last_ts_list.append(internal["last_ts"])
         for label, count in (internal.get("raw_sources") or {}).items():
             source_totals[label] += int(count)
+        for label, count in (internal.get("raw_agents") or {}).items():
+            agent_totals[label] += int(count)
         total_tokens += repo["tokens"]["total"]
         total_loc += repo["code"]["loc"]
         total_files += repo["code"]["files"]
@@ -1045,11 +1104,17 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
         clean_repos.append(repo)
 
     ws_total = 0
-    for label, count in (workspace_tokens or {}).items():
+    ws_models = (workspace_tokens or {}).get("models") if isinstance(workspace_tokens, dict) and "models" in workspace_tokens else (workspace_tokens or {})
+    ws_agents = (workspace_tokens or {}).get("agents") if isinstance(workspace_tokens, dict) and "agents" in workspace_tokens else {}
+    for label, count in (ws_models or {}).items():
         c = int(count)
         if c > 0:
             source_totals[label] += c
             ws_total += c
+    for label, count in (ws_agents or {}).items():
+        c = int(count)
+        if c > 0:
+            agent_totals[label] += c
     total_tokens += ws_total
 
     now_ts = int(time.time())
@@ -1100,6 +1165,7 @@ def _aggregate_project(project_id, project_name, repo_results, workspace_tokens=
         "tokens": {
             "total": int(total_tokens),
             "by_source": _format_source_breakdown(source_totals, total_tokens),
+            "by_agent": _format_source_breakdown(agent_totals, total_tokens),
             "by_repo": by_repo,
         },
         "maintenance": {
@@ -1207,6 +1273,7 @@ def sanitize_snapshot(snapshot):
                 "tokens": {
                     "total": max(0, int(toks.get("total") or 0)),
                     "by_source": _clean_source_list(toks.get("by_source")),
+                    "by_agent": _clean_source_list(toks.get("by_agent")),
                 },
             })
         p_maint = proj.get("maintenance") or {}
@@ -1220,6 +1287,7 @@ def sanitize_snapshot(snapshot):
             "tokens": {
                 "total": max(0, int(p_tok.get("total") or 0)),
                 "by_source": _clean_source_list(p_tok.get("by_source")),
+                "by_agent": _clean_source_list(p_tok.get("by_agent")),
                 "by_repo": _clean_repo_share_list(p_tok.get("by_repo")),
             },
             "maintenance": {
