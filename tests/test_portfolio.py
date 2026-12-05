@@ -232,6 +232,36 @@ class PortfolioTests(unittest.TestCase):
                 "total_token_usage": {"input_tokens": 5000, "cached_input_tokens": 2000, "output_tokens": 500, "total_tokens": 5500}}}}) + "\n",
             encoding="utf-8",
         )
+        # Laintas CLI monthly usage JSONL
+        laintas_dir = self.base / "laintas_usage"
+        laintas_dir.mkdir(parents=True)
+        (laintas_dir / "2026-11.jsonl").write_text(
+            json.dumps({"model": "glm-5.3", "in": 2000, "cachedIn": 500, "cacheWrite": 100, "out": 400}) + "\n",
+            encoding="utf-8",
+        )
+        # OpenCode SQLite DB
+        oc_db = self.base / "opencode.db"
+        import sqlite3
+        conn = sqlite3.connect(oc_db)
+        conn.execute("CREATE TABLE session(id TEXT PRIMARY KEY, directory TEXT)")
+        conn.execute("CREATE TABLE message(id TEXT PRIMARY KEY, session_id TEXT, data TEXT)")
+        conn.execute("INSERT INTO session VALUES ('s1', ?)", (str(repo),))
+        conn.execute("INSERT INTO message VALUES ('m1', 's1', ?)", (json.dumps({
+            "role": "assistant", "modelID": "kimi-k3",
+            "tokens": {"total": 3000, "input": 2500, "output": 500},
+            "path": {"cwd": str(repo)},
+        }),))
+        conn.commit()
+        conn.close()
+        # Antigravity transcript JSONL
+        ag_dir = self.base / "ag_brain" / "conv1" / ".system_generated" / "logs"
+        ag_dir.mkdir(parents=True)
+        (ag_dir / "transcript.jsonl").write_text(
+            json.dumps({"model": "gemini-4-neon-high", "input_tokens": 600, "cache_read_tokens": 400,
+                        "output_tokens": 200, "tool_calls": [{"path": str(repo / "app.py")}]}) + "\n",
+            encoding="utf-8",
+        )
+
         cfg = self.base / "cfg.json"
         cfg.write_text(json.dumps({
             "version": 1,
@@ -240,7 +270,13 @@ class PortfolioTests(unittest.TestCase):
                 "laintas": {
                     "name": "Laintas",
                     "workspace_roots": [str(self.base)],
-                    "agent_logs": {"claude_dirs": [str(claude_dir.parent)], "codex_dirs": [str(codex_dir.parent)]},
+                    "agent_logs": {
+                        "claude_dirs": [str(claude_dir.parent)],
+                        "codex_dirs": [str(codex_dir.parent)],
+                        "laintas_usage_dirs": [str(laintas_dir)],
+                        "opencode_dbs": [str(oc_db)],
+                        "antigravity_dirs": [str(self.base / "ag_brain")],
+                    },
                     "repos": [{"name": "SVC", "path": str(repo)}],
                 }
             },
@@ -248,18 +284,22 @@ class PortfolioTests(unittest.TestCase):
 
         snap = portfolio.collect_portfolio_snapshot(config_path=cfg)
         proj = snap["projects"][0]
-        # Claude final: 1250 + Codex attributed via tool call: 5500 = 6750 both on SVC!
-        self.assertEqual(proj["tokens"]["total"], 6750)
-        self.assertEqual(proj["repos"][0]["tokens"]["total"], 6750)
-        sources = {s["label"]: s["tokens"] for s in proj["repos"][0]["tokens"]["by_source"]}
+        # Repo SVC: Claude(1250) + Codex(5500) + OpenCode(3000) + Antigravity(1200) = 10950
+        # Workspace Laintas CLI: 2000 + 100 + 400 = 2500 -> Project total = 13450
+        self.assertEqual(proj["tokens"]["total"], 13450)
+        self.assertEqual(proj["repos"][0]["tokens"]["total"], 10950)
+        sources = {s["label"]: s["tokens"] for s in proj["tokens"]["by_source"]}
         self.assertEqual(sources["GPT-5.3 Codex"], 5500)
+        self.assertEqual(sources["Kimi K3"], 3000)
+        self.assertEqual(sources["GLM-5.3"], 2500)
         self.assertEqual(sources["Claude Opus 4.7"], 1250)
+        self.assertEqual(sources["Gemini 4 Neon"], 1200)
         agents = {a["label"]: a["tokens"] for a in proj["tokens"]["by_agent"]}
         self.assertEqual(agents["Codex"], 5500)
+        self.assertEqual(agents["OpenCode"], 3000)
+        self.assertEqual(agents["Laintas CLI"], 2500)
         self.assertEqual(agents["Claude Code"], 1250)
-        repo_agents = {a["label"]: a["tokens"] for a in proj["repos"][0]["tokens"]["by_agent"]}
-        self.assertEqual(repo_agents["Codex"], 5500)
-        self.assertEqual(repo_agents["Claude Code"], 1250)
+        self.assertEqual(agents["Antigravity"], 1200)
         raw_out = json.dumps(snap, ensure_ascii=False)
         self.assertNotIn("SECRET_PROMPT_TEXT", raw_out)
         self.assertNotIn(str(self.base), raw_out)

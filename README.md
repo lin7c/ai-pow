@@ -42,7 +42,7 @@ python -m pip install "git+https://github.com/lin7c/ai-pow.git"
 
 ### One-command generation (zero config needed)
 
-Point `aipow` at any folder containing your Git repositories and enable `--scan-agents` to auto-aggregate local Claude Code & Codex token logs alongside Git history:
+Point `aipow` at any folder containing your Git repositories and enable `--scan-agents` to auto-aggregate local token logs from **Claude Code**, **Codex**, **Laintas CLI**, **OpenCode**, and **Antigravity** alongside Git history:
 
 ```bash
 # Offline zero-dependency single-file HTML

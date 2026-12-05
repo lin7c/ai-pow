@@ -198,22 +198,23 @@ def normalize_model_label(model_name, source=None):
     """Turn raw provider model IDs into clean, readable labels for the Token Source chart."""
     raw = str(model_name or "").strip()
     low = raw.lower()
-    if not raw or low == "unknown":
+    if not raw or low in {"unknown", "(default)", "default", "<synthetic>"}:
         src = str(source or "").strip()
         if src:
-            return src.replace("-", " ").replace("_", " ").title()[:40]
+            return normalize_agent_label(src)
         return "Other"
     # Strip provider prefixes like anthropic/, openai/, google/, openrouter/
     if "/" in raw:
         raw = raw.split("/")[-1]
         low = raw.lower()
-    # Strip trailing date stamps (-20260205, -2025-08-07, @20250101)
-    cleaned = re.sub(r"[-@](?:20\d{2}[-]?\d{2}[-]?\d{2}|\d{8})$", "", raw)
+    # Strip trailing date/release stamps (-20260205, -2025-08-07, -ga-260731, -260617)
+    cleaned = re.sub(r"[-@](?:ga-)?(?:20\d{2}[-]?\d{2}[-]?\d{2}|\d{6,8})$", "", raw, flags=re.IGNORECASE)
+    # Strip reasoning-effort suffixes (-high, -medium, -low)
+    cleaned = re.sub(r"-(?:high|medium|low)$", "", cleaned, flags=re.IGNORECASE)
     clow = cleaned.lower()
     if clow.startswith("claude-"):
         body = cleaned[len("claude-"):]
         parts = body.split("-")
-        # e.g. claude-opus-4-6 -> Claude Opus 4.6, claude-3-7-sonnet -> Claude 3.7 Sonnet
         tokens = []
         i = 0
         while i < len(parts):
@@ -232,14 +233,24 @@ def normalize_model_label(model_name, source=None):
         return "Codex" + ("" if clow == "codex" else " " + cleaned[5:].lstrip("-"))
     if clow.startswith("gemini-"):
         parts = cleaned[len("gemini-"):].split("-")
-        return "Gemini " + " ".join(p.upper() if p.lower() in {"pro", "flash"} and False else p.capitalize() for p in parts)
+        return "Gemini " + " ".join(p.capitalize() for p in parts)
     if clow.startswith("deepseek-"):
-        tail = cleaned[len("deepseek-"):].lower()
-        if tail in {"reasoner", "r1"}:
+        tail = cleaned[len("deepseek-"):]
+        tlow = tail.lower()
+        if tlow in {"reasoner", "r1"}:
             return "DeepSeek R1"
-        if tail in {"chat", "v3"}:
+        if tlow in {"chat", "v3"}:
             return "DeepSeek V3"
-        return "DeepSeek " + cleaned[len("deepseek-"):].replace("-", " ").title()
+        parts = tail.split("-")
+        return "DeepSeek " + " ".join(p.upper() if re.match(r"^v\d", p, re.I) else p.capitalize() for p in parts)
+    if clow.startswith("glm-"):
+        body = cleaned[4:]
+        # glm-5-2 -> GLM-5.2
+        body = re.sub(r"^(\d+)-(\d+)$", r"\1.\2", body)
+        return "GLM-" + body
+    if clow.startswith("kimi-"):
+        parts = cleaned[5:].split("-")
+        return "Kimi " + " ".join(p.upper() if re.match(r"^k\d", p, re.I) else p.capitalize() for p in parts)
     if clow.startswith("qwen"):
         return cleaned.replace("-", " ").title()
     return cleaned[:42]
@@ -964,17 +975,137 @@ def _cached_parse_agent_file(file_path, parser, root_patterns=()):
     return parsed
 
 
+def _parse_laintas_usage_jsonl(file_path, root_patterns=()):
+    """Extract numeric token totals from Laintas CLI monthly usage JSONL (~/.laintas/usage/*.jsonl).
+
+    cachedIn is a subset of `in`; total = in + cacheWrite + out.
+    Returns {default_workspace_marker: {model_label: tokens}}.
+    """
+    counts = Counter()
+    try:
+        with open(file_path, "rb") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                inp = int(obj.get("in") or 0)
+                cw = int(obj.get("cacheWrite") or 0)
+                out = int(obj.get("out") or 0)
+                tok = max(0, inp + cw + out)
+                if tok <= 0:
+                    continue
+                label = normalize_model_label(obj.get("model"), "Laintas CLI")
+                counts[label] += tok
+    except OSError:
+        return {}
+    return {"__workspace__": dict(counts)} if counts else {}
+
+
+def _parse_opencode_db(file_path, root_patterns=()):
+    """Extract numeric token totals per directory & model from OpenCode SQLite (read-only)."""
+    out_map = defaultdict(Counter)
+    try:
+        conn = sqlite3.connect(f"file:{file_path}?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error:
+        return {}
+    try:
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "message" not in tables:
+            return {}
+        has_session = "session" in tables
+        query = (
+            "SELECT m.data, s.directory FROM message m LEFT JOIN session s ON m.session_id = s.id "
+            "WHERE m.data LIKE '%\"tokens\"%'"
+            if has_session else
+            "SELECT data, '' FROM message WHERE data LIKE '%\"tokens\"%'"
+        )
+        for raw, sdir in conn.execute(query):
+            try:
+                obj = json.loads(raw)
+            except ValueError:
+                continue
+            t = obj.get("tokens")
+            if not isinstance(t, dict):
+                continue
+            tot = int(t.get("total") or 0)
+            if tot <= 0:
+                cache = t.get("cache") or {}
+                tot = (
+                    int(t.get("input") or 0)
+                    + int(t.get("output") or 0)
+                    + int(cache.get("read") or 0)
+                    + int(cache.get("write") or 0)
+                )
+            if tot <= 0:
+                continue
+            label = normalize_model_label(obj.get("modelID") or obj.get("model"), "OpenCode")
+            path_info = obj.get("path") if isinstance(obj.get("path"), dict) else {}
+            cwd = str(path_info.get("cwd") or path_info.get("root") or sdir or "").rstrip("/")
+            out_map[cwd or "__workspace__"][label] += tot
+    except sqlite3.Error:
+        return {}
+    finally:
+        conn.close()
+    return {k: dict(v) for k, v in out_map.items()}
+
+
+def _parse_antigravity_jsonl(file_path, root_patterns=()):
+    """Extract numeric token totals per repo & model from Antigravity CLI transcript JSONL."""
+    active_repo = ""
+    session_hits = Counter()
+    pending = []  # (target, model_label, tokens)
+    try:
+        with open(file_path, "rb") as fh:
+            for line in fh:
+                if root_patterns and len(line) < 262144 and (b'"tool_calls"' in line or b'"/root/' in line or b'"file:///' in line):
+                    hits = _match_repo_in_bytes(line, root_patterns)
+                    if hits:
+                        active_repo = hits[0]
+                        for h in hits:
+                            session_hits[h] += 1
+                if b'"input_tokens"' not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                inp = int(obj.get("input_tokens") or 0)
+                cr = int(obj.get("cache_read_tokens") or 0)
+                out = int(obj.get("output_tokens") or 0)
+                tok = max(0, inp + cr + out)
+                if tok <= 0:
+                    continue
+                label = normalize_model_label(obj.get("model"), "Antigravity")
+                pending.append((active_repo, label, tok))
+    except OSError:
+        return {}
+    out_map = defaultdict(Counter)
+    primary = session_hits.most_common(1)[0][0] if session_hits else "__workspace__"
+    for target, label, tok in pending:
+        out_map[target or primary][label] += tok
+    return {k: dict(v) for k, v in out_map.items()}
+
+
 def scan_local_agent_tokens(agent_logs_cfg=True, known_roots=()):
-    """Scan local Claude Code & Codex CLI session logs (incrementally cached) for token totals per target."""
+    """Scan local AI agent logs (Claude Code, Codex, Laintas CLI, OpenCode, Antigravity) incrementally."""
     if not agent_logs_cfg:
         return {}
     home = Path.home()
     if isinstance(agent_logs_cfg, dict):
         claude_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("claude_dirs") or [])]
         codex_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("codex_dirs") or [])]
+        laintas_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("laintas_usage_dirs") or [])]
+        opencode_dbs = [Path(p).expanduser() for p in (agent_logs_cfg.get("opencode_dbs") or [])]
+        antigravity_dirs = [Path(p).expanduser() for p in (agent_logs_cfg.get("antigravity_dirs") or [])]
     else:
         claude_dirs = [home / ".claude" / "projects"]
         codex_dirs = [home / ".codex" / "sessions"]
+        laintas_dirs = [home / ".laintas" / "usage"]
+        opencode_dbs = [home / ".local" / "share" / "opencode" / "opencode.db"]
+        antigravity_dirs = [home / ".gemini" / "antigravity-cli" / "brain"]
 
     # Longest root path first so /root/Helpwo-Desktop matches before /root/Helpwo
     sorted_roots = sorted({str(r).rstrip("/") for r in known_roots if r}, key=lambda s: -len(s))
@@ -982,20 +1113,32 @@ def scan_local_agent_tokens(agent_logs_cfg=True, known_roots=()):
 
     by_cwd_models = defaultdict(Counter)
     by_cwd_agents = defaultdict(Counter)
+
+    def _merge(parsed, agent_name):
+        for cwd, models in parsed.items():
+            by_cwd_models[cwd].update(models)
+            by_cwd_agents[cwd][agent_name] += sum(models.values())
+
     for base in claude_dirs:
-        if not base.is_dir():
-            continue
-        for f in base.rglob("*.jsonl"):
-            for cwd, models in _cached_parse_agent_file(f, _parse_claude_jsonl, root_patterns).items():
-                by_cwd_models[cwd].update(models)
-                by_cwd_agents[cwd]["Claude Code"] += sum(models.values())
+        if base.is_dir():
+            for f in base.rglob("*.jsonl"):
+                _merge(_cached_parse_agent_file(f, _parse_claude_jsonl, root_patterns), "Claude Code")
     for base in codex_dirs:
-        if not base.is_dir():
-            continue
-        for f in base.rglob("*.jsonl"):
-            for cwd, models in _cached_parse_agent_file(f, _parse_codex_jsonl, root_patterns).items():
-                by_cwd_models[cwd].update(models)
-                by_cwd_agents[cwd]["Codex"] += sum(models.values())
+        if base.is_dir():
+            for f in base.rglob("*.jsonl"):
+                _merge(_cached_parse_agent_file(f, _parse_codex_jsonl, root_patterns), "Codex")
+    for base in laintas_dirs:
+        if base.is_dir():
+            for f in base.glob("*.jsonl"):
+                _merge(_cached_parse_agent_file(f, _parse_laintas_usage_jsonl, ()), "Laintas CLI")
+    for db_path in opencode_dbs:
+        if db_path.is_file():
+            _merge(_cached_parse_agent_file(db_path, _parse_opencode_db, root_patterns), "OpenCode")
+    for base in antigravity_dirs:
+        if base.is_dir():
+            for f in base.rglob("transcript.jsonl"):
+                _merge(_cached_parse_agent_file(f, _parse_antigravity_jsonl, root_patterns), "Antigravity")
+
     return {
         "models": {k: dict(v) for k, v in by_cwd_models.items()},
         "agents": {k: dict(v) for k, v in by_cwd_agents.items()},
@@ -1050,7 +1193,7 @@ def _apply_agent_tokens(repo_results, agent_scan, workspace_roots=None):
                     "by_source": _format_source_breakdown(raw_src, total),
                     "by_agent": _format_source_breakdown(raw_agt, total),
                 }
-        elif norm_cwd in ws_norms:
+        elif norm_cwd in ws_norms or norm_cwd == "__workspace__":
             unassigned_models.update(model_counts)
             unassigned_agents.update(agent_counts)
     return {"models": dict(unassigned_models), "agents": dict(unassigned_agents)}
