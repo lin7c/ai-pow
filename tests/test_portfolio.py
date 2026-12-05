@@ -223,9 +223,11 @@ class PortfolioTests(unittest.TestCase):
         )
         codex_dir = self.base / "codex_logs" / "2026"
         codex_dir.mkdir(parents=True)
+        # Codex launched in workspace root but touching repo via function_call -> attributed to SVC!
         (codex_dir / "c1.jsonl").write_text(
             json.dumps({"type": "session_meta", "payload": {"cwd": str(self.base)}}) + "\n"
             + json.dumps({"type": "turn_context", "payload": {"model": "gpt-5.3-codex"}}) + "\n"
+            + json.dumps({"type": "response_item", "payload": {"type": "function_call", "arguments": f'{{"cmd":"ls {repo}"}}'}}) + "\n"
             + json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": {
                 "total_token_usage": {"input_tokens": 5000, "cached_input_tokens": 2000, "output_tokens": 500, "total_tokens": 5500}}}}) + "\n",
             encoding="utf-8",
@@ -246,9 +248,12 @@ class PortfolioTests(unittest.TestCase):
 
         snap = portfolio.collect_portfolio_snapshot(config_path=cfg)
         proj = snap["projects"][0]
-        # Claude final: 100 + 900 + 200 + 50 = 1250; Codex workspace: 5500; total = 6750
+        # Claude final: 1250 + Codex attributed via tool call: 5500 = 6750 both on SVC!
         self.assertEqual(proj["tokens"]["total"], 6750)
-        self.assertEqual(proj["repos"][0]["tokens"]["total"], 1250)
+        self.assertEqual(proj["repos"][0]["tokens"]["total"], 6750)
+        sources = {s["label"]: s["tokens"] for s in proj["repos"][0]["tokens"]["by_source"]}
+        self.assertEqual(sources["GPT-5.3 Codex"], 5500)
+        self.assertEqual(sources["Claude Opus 4.7"], 1250)
         raw_out = json.dumps(snap, ensure_ascii=False)
         self.assertNotIn("SECRET_PROMPT_TEXT", raw_out)
         self.assertNotIn(str(self.base), raw_out)

@@ -735,18 +735,42 @@ def collect_repo_metrics(repo_path, display_name=None):
     }
 
 
-def _parse_claude_jsonl(file_path):
+def _match_repo_in_bytes(line_bytes, root_patterns):
+    """Fast byte check returning matched repo root paths present in a tool-call line."""
+    matched = []
+    for root_str, root_bytes in root_patterns:
+        idx = line_bytes.find(root_bytes)
+        while idx != -1:
+            end = idx + len(root_bytes)
+            if end >= len(line_bytes) or line_bytes[end:end + 1] in (b"/", b"\\", b'"', b"'", b" ", b",", b"}", b"]", b"\n", b"\r"):
+                matched.append(root_str)
+                break
+            idx = line_bytes.find(root_bytes, end)
+    return matched
+
+
+def _parse_claude_jsonl(file_path, root_patterns=()):
     """Extract numeric token totals per (cwd, model) from a Claude Code JSONL transcript.
 
     Deduplicates streaming chunks by message.id so each assistant turn is counted once.
+    When cwd stays at a workspace root, attributes turns to the repo touched by tool calls.
     Never retains prompts, replies, or file contents.
     """
-    msg_final = {}  # msg_id -> (cwd, model_label, tokens)
+    msg_final = {}  # msg_id -> (effective_target, model_label, tokens)
     fallback_totals = defaultdict(Counter)
     last_cwd = ""
+    active_repo = ""
+    session_hits = Counter()
+    root_set = {r for r, _ in root_patterns}
     try:
         with open(file_path, "rb") as fh:
             for line in fh:
+                if root_patterns and b'"tool_use"' in line and len(line) < 262144:
+                    hits = _match_repo_in_bytes(line, root_patterns)
+                    if hits:
+                        active_repo = hits[0]
+                        for h in hits:
+                            session_hits[h] += 1
                 if b'"usage"' not in line:
                     continue
                 try:
@@ -769,36 +793,61 @@ def _parse_claude_jsonl(file_path):
                 tok = max(0, inp + c_create + c_read + out)
                 if tok <= 0:
                     continue
-                label = normalize_model_label(msg.get("model"), "Claude Code")
+                raw_model = msg.get("model")
+                if raw_model == "<synthetic>":
+                    continue
+                label = normalize_model_label(raw_model, "Claude Code")
                 mid = msg.get("id")
-                eff_cwd = cwd if isinstance(cwd, str) and cwd else last_cwd
+                eff_cwd = (cwd if isinstance(cwd, str) and cwd else last_cwd).rstrip("/")
+                # If cwd is already inside a known repo, trust cwd; otherwise use active tool repo
+                in_known = any(eff_cwd == r or eff_cwd.startswith(r + "/") for r in root_set)
+                target = eff_cwd if (in_known or not active_repo) else active_repo
                 if isinstance(mid, str) and mid:
-                    msg_final[mid] = (eff_cwd, label, tok)
+                    msg_final[mid] = (target, label, tok)
                 else:
-                    fallback_totals[eff_cwd][label] += tok
+                    fallback_totals[target][label] += tok
     except OSError:
         return {}
     out_map = defaultdict(Counter)
-    for eff_cwd, label, tok in msg_final.values():
-        out_map[eff_cwd][label] += tok
-    for eff_cwd, counts in fallback_totals.items():
-        out_map[eff_cwd].update(counts)
+    # If earlier turns had no active_repo yet, backfill with primary session repo when available
+    primary_repo = session_hits.most_common(1)[0][0] if session_hits else ""
+    for target, label, tok in msg_final.values():
+        in_known = any(target == r or target.startswith(r + "/") for r in root_set)
+        final_target = target if (in_known or not primary_repo) else primary_repo
+        out_map[final_target][label] += tok
+    for target, counts in fallback_totals.items():
+        in_known = any(target == r or target.startswith(r + "/") for r in root_set)
+        final_target = target if (in_known or not primary_repo) else primary_repo
+        out_map[final_target].update(counts)
     return {k: dict(v) for k, v in out_map.items()}
 
 
-def _parse_codex_jsonl(file_path):
-    """Extract numeric token totals per (cwd, model) from a Codex CLI session JSONL.
+def _parse_codex_jsonl(file_path, root_patterns=()):
+    """Extract numeric token totals per (target_repo_or_cwd, model) from a Codex CLI session JSONL.
 
     Uses incremental deltas of total_token_usage (never double-counting cached/reasoning subsets).
+    When session cwd is a workspace root (e.g. /root), attributes each token delta to the repo
+    touched by tool calls in that turn (or proportional session touches if a turn has no tool calls).
     Never retains prompts, replies, or file contents.
     """
     cwd = ""
     model = "Codex"
     prev_total = 0
-    out_map = defaultdict(Counter)
+    active_repo = ""
+    session_hits = Counter()
+    pending_deltas = []  # (target_if_known, model, delta)
+    root_set = {r for r, _ in root_patterns}
     try:
         with open(file_path, "rb") as fh:
             for line in fh:
+                if root_patterns and len(line) < 262144 and (
+                    b'"function_call"' in line or b'"custom_tool_call"' in line
+                ):
+                    hits = _match_repo_in_bytes(line, root_patterns)
+                    if hits:
+                        active_repo = hits[0]
+                        for h in hits:
+                            session_hits[h] += 1
                 if len(line) > 65536:
                     continue
                 if b'"token_count"' not in line and b'"session_meta"' not in line and b'"turn_context"' not in line:
@@ -812,11 +861,14 @@ def _parse_codex_jsonl(file_path):
                 if etype == "session_meta":
                     c = payload.get("cwd")
                     if isinstance(c, str) and c:
-                        cwd = c
+                        cwd = c.rstrip("/")
                 elif etype == "turn_context":
                     m = payload.get("model")
                     if isinstance(m, str) and m:
                         model = normalize_model_label(m, "Codex")
+                    c = payload.get("cwd")
+                    if isinstance(c, str) and c:
+                        cwd = c.rstrip("/")
                 elif etype == "event_msg" and payload.get("type") == "token_count":
                     info = payload.get("info")
                     if not isinstance(info, dict):
@@ -830,25 +882,44 @@ def _parse_codex_jsonl(file_path):
                     cur_total = max(int(tu.get("total_tokens") or 0), inp + out + cw)
                     if cur_total > prev_total:
                         delta = cur_total - prev_total
-                        out_map[cwd][model] += delta
+                        in_known = any(cwd == r or cwd.startswith(r + "/") for r in root_set)
+                        target = cwd if in_known else active_repo
+                        pending_deltas.append((target, model, delta))
                         prev_total = cur_total
     except OSError:
         return {}
+
+    out_map = defaultdict(Counter)
+    total_hits = sum(session_hits.values())
+    for target, mdl, delta in pending_deltas:
+        if target:
+            out_map[target][mdl] += delta
+        elif total_hits > 0:
+            # Distribute early-session turns proportionally across repos touched in this session
+            allocated = 0
+            items = session_hits.most_common()
+            for idx, (repo_root, count) in enumerate(items):
+                share = (delta - allocated) if idx == len(items) - 1 else int(round(delta * count / total_hits))
+                if share > 0:
+                    out_map[repo_root][mdl] += share
+                    allocated += share
+        else:
+            out_map[cwd][mdl] += delta
     return {k: dict(v) for k, v in out_map.items()}
 
 
-def _cached_parse_agent_file(file_path, parser):
+def _cached_parse_agent_file(file_path, parser, root_patterns=()):
     try:
         st = os.stat(file_path)
     except OSError:
         return {}
-    key = str(file_path)
+    key = (str(file_path), tuple(r for r, _ in root_patterns))
     sig = (st.st_mtime_ns, st.st_size)
     with _AGENT_CACHE_LOCK:
         cached = _AGENT_FILE_CACHE.get(key)
         if cached and cached[0] == sig:
             return cached[1]
-    parsed = parser(file_path)
+    parsed = parser(file_path, root_patterns=root_patterns)
     with _AGENT_CACHE_LOCK:
         if len(_AGENT_FILE_CACHE) > 4096:
             _AGENT_FILE_CACHE.clear()
@@ -856,8 +927,8 @@ def _cached_parse_agent_file(file_path, parser):
     return parsed
 
 
-def scan_local_agent_tokens(agent_logs_cfg=True):
-    """Scan local Claude Code & Codex CLI session logs (incrementally cached) for token totals per cwd."""
+def scan_local_agent_tokens(agent_logs_cfg=True, known_roots=()):
+    """Scan local Claude Code & Codex CLI session logs (incrementally cached) for token totals per target."""
     if not agent_logs_cfg:
         return {}
     home = Path.home()
@@ -868,18 +939,22 @@ def scan_local_agent_tokens(agent_logs_cfg=True):
         claude_dirs = [home / ".claude" / "projects"]
         codex_dirs = [home / ".codex" / "sessions"]
 
+    # Longest root path first so /root/Helpwo-Desktop matches before /root/Helpwo
+    sorted_roots = sorted({str(r).rstrip("/") for r in known_roots if r}, key=lambda s: -len(s))
+    root_patterns = tuple((r, r.encode("utf-8")) for r in sorted_roots)
+
     by_cwd = defaultdict(Counter)
     for base in claude_dirs:
         if not base.is_dir():
             continue
         for f in base.rglob("*.jsonl"):
-            for cwd, models in _cached_parse_agent_file(f, _parse_claude_jsonl).items():
+            for cwd, models in _cached_parse_agent_file(f, _parse_claude_jsonl, root_patterns).items():
                 by_cwd[cwd].update(models)
     for base in codex_dirs:
         if not base.is_dir():
             continue
         for f in base.rglob("*.jsonl"):
-            for cwd, models in _cached_parse_agent_file(f, _parse_codex_jsonl).items():
+            for cwd, models in _cached_parse_agent_file(f, _parse_codex_jsonl, root_patterns).items():
                 by_cwd[cwd].update(models)
     return {k: dict(v) for k, v in by_cwd.items()}
 
@@ -1314,7 +1389,8 @@ def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None,
             repo_results.append(collect_repo_metrics(rpath, display_name=alias))
         ws_tokens = {}
         if scan_agents:
-            agent_by_cwd = scan_local_agent_tokens(True)
+            known_roots = [r.get("_internal", {}).get("resolved_root") for r in repo_results]
+            agent_by_cwd = scan_local_agent_tokens(True, known_roots=known_roots)
             ws_tokens = _apply_agent_tokens(repo_results, agent_by_cwd)
         projects.append(_aggregate_project(pid, pname, repo_results, workspace_tokens=ws_tokens))
         active_id = pid
@@ -1347,9 +1423,13 @@ def collect_portfolio_snapshot(config_path=None, project=None, adhoc_repos=None,
             p_agent_cfg = proj.get("agent_logs") if proj.get("agent_logs") is not None else global_agent_cfg
             ws_tokens = {}
             if p_agent_cfg:
-                cache_key = json.dumps(p_agent_cfg, sort_keys=True)
+                known_roots = tuple(sorted(
+                    r.get("_internal", {}).get("resolved_root")
+                    for r in repo_results if r.get("_internal", {}).get("resolved_root")
+                ))
+                cache_key = (json.dumps(p_agent_cfg, sort_keys=True), known_roots)
                 if cache_key not in agent_cache_by_key:
-                    agent_cache_by_key[cache_key] = scan_local_agent_tokens(p_agent_cfg)
+                    agent_cache_by_key[cache_key] = scan_local_agent_tokens(p_agent_cfg, known_roots=known_roots)
                 ws_tokens = _apply_agent_tokens(
                     repo_results,
                     agent_cache_by_key[cache_key],
